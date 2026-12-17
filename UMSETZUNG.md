@@ -1,6 +1,22 @@
-# Was sich in Feindschaft V13 ändert
+# Was sich in Feindschaft V14 ändert
 
-Grundlage sind der Abschnitt „Was wir wirklich umsetzen“ im Design- und Entwicklungsplan, der vorhandene Stand V12 sowie die späteren Korrekturen zu Speicher, Moderation und Darstellung. Die zuletzt gewünschte vollständige Leerung von Feed und Chat ersetzt die frühere Auswahl der letzten 100 Beiträge.
+Grundlage sind der Abschnitt „Was wir wirklich umsetzen“ im Design- und Entwicklungsplan, der vorhandene Stand V13 sowie die späteren Korrekturen zu Speicher, Moderation und Darstellung. Die zuletzt gewünschte vollständige Leerung von Feed und Chat ersetzt die frühere Auswahl der letzten 100 Beiträge.
+
+## Dateien auswählen und veröffentlichen
+
+| Ort | Dateien | Bedingungen |
+|---|---|---|
+| Feed, Bild | JPG, JPEG, JFIF, PNG, WebP, AVIF, HEIC und HEIF | Bis 10 MB. Kategorie, Bildrechte und Sichtbarkeit prüfen. Der Preis steht vor dem Absenden am Button. |
+| Feed, Video | MP4, MOV, M4V und WebM | Bis 100 MB und 3 Minuten. Kategorie und Rechtebestätigung erforderlich. MOV und M4V werden für die Wiedergabe nach MP4 umgewandelt. |
+| Feed, Musik | MP3, M4A, OGG und WAV | Bis 25 MB und 60 Minuten. Rechte bestätigen. Die Kategorie ist freiwillig. |
+| Einzelchat | Fotos in den oben genannten Bildformaten | Bis 10 MB. Keine Kategorie. Das Foto und eine zusätzliche Textnachricht sind getrennte Sendungen. |
+| Lernarchiv und Extras | PDF, DOCX, PPTX, XLSX, TXT, MD, Java, JS, CSS, HTML und JSON | Bis 10 MB. Der Dateiname schlägt einen Titel vor. Bei angehängten Dateien ist der Begleittext freiwillig. Rechte bestätigen. |
+
+Der Server prüft Typ und Größe der Datei. Bei HEIC und HEIF versucht der Browser zuerst, eine JPEG-Kopie zu erzeugen. Fehlt auf Gerät und Server ein passender Decoder, hilft der Export als JPG. Für Office-Dateien werden die Struktur des ZIP-Containers und die erwarteten Bestandteile geprüft. Verschlüsselte Archive und erkannte VBA-Projekte werden abgelehnt. Das ist kein Virenscan. Dokumente werden zum Download angeboten.
+
+Dateien lassen sich über das Dateifeld auswählen oder in das jeweilige Formular ziehen. Unterstützt der Browser die Übernahme der Zwischenablage, funktioniert auch das Einfügen einer einzelnen Datei. Das Kreuz entfernt nur die aktuelle Auswahl. Der Feed zeigt bei lesbaren Fotos ein kleines Vorschaubild. Bereits bezahlte Uploads in Feed und Chat werden beim Wiederholen derselben Übertragungskennung nicht erneut berechnet. Bei einem Fehlschlag nach dem Fotoversand bleibt der noch nicht gesendete Text stehen.
+
+Pro Server läuft eine Medienverarbeitung gleichzeitig. Bis zu vier weitere Uploads können bis zu 30 Sekunden warten. Das begrenzt die gleichzeitige Speicherbelegung. Eine volle Warteschlange führt zu einem erklärenden Hinweis.
 
 ## Was bei vollem Speicher passiert
 
@@ -13,7 +29,7 @@ Grundlage sind der Abschnitt „Was wir wirklich umsetzen“ im Design- und Entw
 | Moderation | Offene Fälle und ihre Belege bleiben ausschließlich über die Moderation erreichbar, bis der jeweilige Fall entschieden ist. |
 | Kontodaten | Zugang, Profil, Einstellungen, Guthaben, Buchungen und freigeschaltete Auszeichnungen bleiben bestehen. Der Wert früherer Reaktionen geht beim Reset ins Guthaben über. |
 
-Die bestehende App nennt den geschützten Bereich **Lernarchiv & Extras**. Diesen Bereich versteht V13 unter dem in der letzten Nachricht genannten Sternarchiv. Die normale Funktion „Gespeichert“ ist ein Lesezeichen für einen Feed-Beitrag. Sie erstellt keine separate Kopie des Beitrags.
+Die bestehende App nennt den geschützten Bereich **Lernarchiv & Extras**. Dieser Bereich bleibt als Sternarchiv vollständig erhalten. Die normale Funktion „Gespeichert“ ist ein Lesezeichen für einen Feed-Beitrag. Sie erstellt keine separate Kopie des Beitrags.
 
 Wenn die Kapazität erreicht ist, werden die bisherigen Inhalte zuerst serverseitig gesperrt und in einer Datenbanktransaktion entfernt. Danach läuft der Film für die verbundenen Geräte. Wer während des Films dazukommt, steigt an der aktuellen Stelle ein. Bereits abgeschlossene Filme werden beim nächsten Besuch nicht erneut gezeigt. Während eines echten Resets pausieren neue Feed-Beiträge, Nachrichten und Uploads.
 
@@ -22,6 +38,13 @@ Anschließend steht im leeren Feed **„Der Feed wurde zurückgesetzt.“** In j
 Chatfotos haben keine automatische Löschfrist mehr. Die empfangende Person kann jedes Foto weiterhin einmal für 20 Sekunden öffnen. Anzeigedauer und Speicherdauer sind getrennt. Ausdrückliche Lösch- und Moderationsaktionen bleiben möglich. Löst ein kostenpflichtiger Foto-Upload sofort die Bereinigung aus, erhält der Absender die Punkte dafür zurück.
 
 ## Moderation
+
+Über „Foto melden“ im geöffneten Bild oder an der Chatnachricht lässt sich ein Hinweis hinzufügen. Das Meldeformular öffnet sich über dem Gespräch. Eine erfolgreiche Meldung zeigt ihre Nummer. Ein bestehender Entwurf und die aktuelle Chatposition bleiben beim Melden erhalten.
+
+Die Moderation zeigt das Bild neben dem zugehörigen Namen und Zeitpunkt. Das Foto lässt sich vergrößern. Die Bildadresse wird bei jedem Abruf für das Moderationskonto und den offenen Fall geprüft. Sie erneuert keine persönliche 20-Sekunden-Freigabe. Sobald die letzte Meldung erledigt ist, entfällt die Beweissicherung für diese Datei. Ein bereits aus Feed und Chat entferntes Foto wird dann freigegeben und gelöscht.
+
+Alte Fotoverweise werden beim ersten Start einmalig abgeglichen. Eine Zuordnung erfordert den gesicherten Fallbezug oder passende Angaben zu Chat, Absender und Zeit. Eine von einer Person neu geschriebene Zeichenfolge wie `[Foto:7]` bleibt Text. Bei einer Altmeldung ohne erreichbaren Anhang erscheint ein Hinweis. Die Entscheidung kann trotzdem gespeichert werden.
+
 
 Das vorhandene Konto `lima` erhält beim Start wieder Moderationszugriff. In der mobilen Ansicht steht der Zugang oben beim Lernarchiv und im Profil. Auf großen Bildschirmen steht er auch in der Seitenleiste.
 
@@ -47,14 +70,14 @@ Die bisherigen Preise im Chat bleiben erhalten. Eine Textnachricht kostet 5 Punk
 
 ## Gestaltung
 
-Nach der Anmeldung beginnt die Seite direkt mit dem Feed. Das große Werbemotiv, der Lauftext und die leuchtenden Karten entfallen. Der kleinere Schriftzug, klare Trennlinien und durchgehend helle Schrift in den Nachrichten geben Text und Fotos mehr Raum. Die vier Farbwelten können weiterhin im Profil gewählt werden.
+Nach der Anmeldung beginnt die Seite direkt mit dem Feed. Über dem Eingabefeld ist ein schmaler Ausschnitt der jeweiligen Landschaft zu sehen. Akzente markieren aktive Navigation, Guthaben, Kategorien und Aktionen. Die hellen Texte bleiben in beiden Nachrichtenfarben lesbar.
 
-| Farbwelt | Hintergrund | Akzent | Eigene Nachrichten |
-|---|---|---|---|
-| Nachtblüte | `#201e26` | `#e8b5ce` | `#49364d` |
-| Pride | `#291e29` | `#ffb8a5` | `#58384e` |
-| Waldgrün | `#17231f` | `#a3d8b4` | `#31503e` |
-| Eisblau | `#18212b` | `#add3ee` | `#304b64` |
+| Farbwelt | Hintergrund | Hauptbutton | Zweite Akzentfarbe | Eigene Nachrichten |
+|---|---|---|---|---|
+| Nachtblüte | `#130e21` | `#cd95ff` | `#ff92c1` | `#673399` |
+| Pride | `#251025` | `#ff917f` | `#78eedc` | `#873360` |
+| Waldgrün | `#071f1a` | `#99ec78` | `#ffcf69` | `#14634e` |
+| Eisblau | `#08182e` | `#56d9ff` | `#b7abff` | `#17569c` |
 
 Die übrigen Funktionen der Word-Auswahl bleiben im Projekt. Dazu gehören die Einführung, der persönliche Überblick, die sieben Auszeichnungen, freiwillige Ranglisten, Feedback, Benachrichtigungen, Sprachwahl, reduzierte Bewegung, optionale Töne und Vibration, Medienoptimierung und die installierbare Web-App mit einer Offline-Seite. Feed, Chat und gemeinsame Spiele brauchen eine Verbindung zum Server.
 

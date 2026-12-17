@@ -23,7 +23,9 @@ export async function optimizeMedia(file,kind) {
       let data;
       try {data=await sharp(file.data,{limitInputPixels:40000000,failOn:'error'}).rotate()
         .resize({width:2048,height:2048,fit:'inside',withoutEnlargement:true}).webp({quality:85,effort:4}).toBuffer();}
-      catch {throw [400,'Dieses Bild konnte nicht verarbeitet werden. Bitte exportiere es erneut als JPG, PNG oder WebP.'];}
+      catch {
+        if(/\.(heic|heif)$/i.test(file.name))throw [400,'Dieses HEIC-Foto konnte nicht gelesen werden. Bitte exportiere es als JPEG und wähle es erneut aus.'];
+        throw [400,'Dieses Bild konnte nicht verarbeitet werden. Bitte exportiere es erneut als JPG, PNG oder WebP.'];}
       return {...file,data,name:file.name.replace(/\.[^.]+$/,'')+'.webp',mime:'image/webp',originalBytes};
     }
     const bin=await encoder();
@@ -47,7 +49,7 @@ export async function optimizeMedia(file,kind) {
     await execute(bin,['-hide_banner','-loglevel','error','-nostdin','-y','-i',input,...options,'-map_metadata','-1','-threads','1',output],{timeout:120000,maxBuffer:65536});
     const data=await readFile(output);
     // Preserve already efficient supported media, avoiding generation loss and growth.
-    if(data.length>=originalBytes)return {...file,originalBytes};
+    if(data.length>=originalBytes&&!/\.(mov|m4v)$/i.test(file.name))return {...file,originalBytes};
     return {...file,data,name:file.name.replace(/\.[^.]+$/,'')+ext,mime:kind==='video'?'video/mp4':'audio/mpeg',originalBytes};
   }catch(e){if(Array.isArray(e))throw e;if(e.code==='ERR_MODULE_NOT_FOUND')throw [503,'Die Bildoptimierung ist noch nicht installiert. Bitte den Build auf dem Server prüfen.'];
     throw [400,'Die Datei konnte nicht optimiert werden. Bitte exportiere sie erneut. Es wurde nichts abgebucht.'];

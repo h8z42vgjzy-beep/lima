@@ -2,6 +2,12 @@
 (()=>{'use strict';let language=['de','en','ru','uk'].includes(document.documentElement.lang)?document.documentElement.lang:'de',scheduled=false;const original=new WeakMap(),attributes=new WeakMap();
 const skip='script,style,textarea,code,pre,.post-body,.extra-text,.extra-entry>h3,.comment-card>p,.message-body,.message time,.author-button,.account-name,.chat-heading h2,.dock-track,.audio-info>strong,.audio-info>span,.photo-watermark,.moderation-notice>p,.activity-notice>strong,.profile-name,[data-user-content]';
 const patterns=[
+ [/^Hochladen · (\d+) %$/,['Uploading · {1} %','Загрузка · {1} %','Завантаження · {1} %']],
+ [/^Posten · ([\d.,]+) ✳$/,['Post · {1} ✱','Опубликовать · {1} ✱','Опублікувати · {1} ✱']],
+ [/^Diese Datei darf höchstens (\d+) MB groß sein\.$/,['This file must be {1} MB or smaller.','Размер файла не должен превышать {1} МБ.','Розмір файлу не має перевищувати {1} МБ.']],
+ [/^Meldung #(\d+) ist bei der Moderation eingegangen\.$/,['Moderators received report #{1}.','Модераторы получили жалобу №{1}.','Модератори отримали скаргу №{1}.']],
+ [/^Meldung #(\d+)$/,['Report #{1}','Жалоба №{1}','Скарга №{1}']],
+ [/^Foto hochladen: ([\d.,]+) Beleidigungen\. Beim Öffnen bekommst du jeweils ([\d.,]+)\.$/,['Photo upload costs {1} points. You receive {2} per unlock.','Загрузка фото стоит {1} баллов. За каждое открытие ты получишь {2}.','Завантаження фото коштує {1} балів. За кожне відкриття ти отримаєш {2}.']],
  [/^Spiele \((\d+)\)$/,['Games ({1})','Игры ({1})','Ігри ({1})']],
  [/^Spiele öffnen · (\d+) offen$/,['Open games · {1} active','Открыть игры · активно {1}','Відкрити ігри · активних {1}']],
  [/^AUSZEICHNUNGEN · (\d+) \/ 7$/,['ACHIEVEMENTS · {1} / 7','ДОСТИЖЕНИЯ · {1} / 7','ДОСЯГНЕННЯ · {1} / 7']],

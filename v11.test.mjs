@@ -13,7 +13,7 @@ import {achievementCatalog} from './studio.mjs';
 const read=name=>readFileSync(new URL('public/'+name,import.meta.url),'utf8');
 
 test('Release starts with all selected features and no location routes',async t=>{
- const h=await app(t),status=await h.anon.call('design-status');assert.equal(status.status,200);assert.equal(status.data.version,'feindschaft-13');assert.equal(status.data.location,false);
+ const h=await app(t),status=await h.anon.call('design-status');assert.equal(status.status,200);assert.equal(status.data.version,'feindschaft-14');assert.equal(status.data.location,false);
  assert.deepEqual(status.data.themes,['night','pride','forest','ice']);
  assert.equal((await h.anon.call('studio/overview')).status,401);
  assert.equal((await h.alice.call('nearby')).status,404);assert.equal((await h.alice.raw('/nearby-client.js')).status,404);

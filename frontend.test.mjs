@@ -6,7 +6,7 @@ import vm from 'node:vm';
 function ui(){
   const nodes=new Map();
   const element=selector=>{if(!nodes.has(selector))nodes.set(selector,{value:'',innerHTML:'',textContent:'',files:[],hidden:false,open:false,dataset:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},focus(){},scrollIntoView(){},close(){this.open=false;},showModal(){this.open=true;},setAttribute(){}});return nodes.get(selector);};
-  const context=vm.createContext({document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},setInterval:()=>0,clearInterval(){},setTimeout:()=>0,clearTimeout(){},console,FormData,URL,Image:class{},HTMLImageElement:class{},fetch:async()=>({ok:true,json:async()=>({user:null,posts:[],categories:[],members:0})})});
+  const context=vm.createContext({document:{documentElement:{lang:'de'},querySelector:element,querySelectorAll:()=>[],addEventListener(){}},setInterval:()=>0,clearInterval(){},setTimeout:()=>0,clearTimeout(){},console,FormData,URL,Image:class{},HTMLImageElement:class{},fetch:async()=>({ok:true,json:async()=>({user:null,posts:[],categories:[],members:0})})});
   vm.runInContext(readFileSync(new URL('public/features.js',import.meta.url),'utf8'),context);
   const ready=vm.runInContext(readFileSync(new URL('public/app.js',import.meta.url),'utf8'),context);
   return {context,element,ready,run:code=>vm.runInContext(code,context)};
@@ -43,7 +43,7 @@ test('UI logic: unlocked and owned photos render images, never a second buy butt
 test('UI wiring: optional text category, media helpers load before app, games and extras reachable',()=>{
   const html=readFileSync(new URL('public/index.html',import.meta.url),'utf8');
   assert.doesNotMatch(html,/<select id="post-category"[^>]*required/);
-  assert.ok(html.indexOf('src="/features.js"')<html.indexOf('src="/app.js"'));
+  assert.ok(html.indexOf('src="/v14/features.js"')<html.indexOf('src="/v14/app.js"'));
   assert.match(html,/data-action="games"/);assert.match(html,/data-action="extras"/);
   assert.match(html,/Langzeit-Schach/);
   const features=readFileSync(new URL('public/features.js',import.meta.url),'utf8');
@@ -98,4 +98,20 @@ test('Promotion waits for a choice, submits chosen knight, and cancellation send
  const cancelled=h.run(`chooseChessSquare({id:'9',version:'3',square:'0'})`);
  h.run('resolvePromotion(null)');await cancelled;
  assert.equal(h.run('sent.length'),1);
+});
+
+test('V14 / attach the photo directly to its message, no duplicate and no broken image',async()=>{
+  const h=ui();await h.ready;
+  const data={
+    report:{target_type:'message'},conversation:[{body:'[Foto:7]',media_id:7,photo:true,name:'Testperson',created:1000}],
+    media:[{id:7,url:'/api/admin/media?report=18&media=7',kind:'image',available:true}]
+  };
+  const direct=h.run('caseContent('+JSON.stringify(data)+')');
+  assert.doesNotMatch(direct,/\[Foto:/);
+  assert.match(direct,/data-action="case-zoom"/);
+  assert.equal(direct.match(/<img /g).length,1);
+  data.media[0].available=false;
+  const gone=h.run('caseContent('+JSON.stringify(data)+')');
+  assert.doesNotMatch(gone,/<img |\[Foto:|api\/admin/);
+  assert.match(gone,/Datei nicht mehr verfügbar/);
 });

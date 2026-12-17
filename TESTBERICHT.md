@@ -1,13 +1,20 @@
-# Prüfbericht für Feindschaft V13
+# Prüfbericht für Feindschaft V14
 
 Die Prüfungen liefen lokal mit Testkonten und eigenen temporären SQLite-Datenbanken. Die produktive Website wurde weder geändert noch zurückgesetzt.
 
 ## Automatisierte Tests
 
-`npm run check` hat 54 JavaScript-Module syntaktisch geprüft und die vorgesehenen Grafiken gefunden. `npm test` hat 95 Tests ausgeführt. Alle 95 waren erfolgreich, keiner wurde übersprungen.
+`npm run check` hat 55 JavaScript-Module syntaktisch geprüft und die vorgesehenen Grafiken gefunden. `npm test` hat 105 Tests ausgeführt. Alle 105 waren erfolgreich, keiner wurde übersprungen.
 
 | Fall | Ergebnis |
 |---|---|
+| Alte Fotomeldungen | Ein Neustart mit einem nachgebildeten Altdatenbestand ordnete eine noch vorhandene Datei zu. Ein gelöschtes Foto blieb als fehlend erkennbar. Der Verweis auf einen anderen Chat führte zu keiner Freigabe. |
+| Neue Nachrichten | Ein manuell eingegebener Text in der Form `[Foto:7]` bleibt über einen Neustart hinweg Text. |
+| Einmalfoto | Nach Ablauf der privaten Ansicht war der persönliche Link ungültig. Die zwei offenen Meldungen behielten Zugriff über ihre getrennten Moderationslinks, auch über den Speicherreset hinweg. |
+| Uploads | Gleichzeitig gestartete Uploads wurden der Reihe nach verarbeitet. Eine wiederholte Kennung belastete das Konto einmal. Ein fehlendes Einverständnis und fehlende Pflichtkategorien wurden abgefangen. |
+| Video und Musik | Ein Testfilm im MOV-Format kam als MP4 an. Audio ohne Kategorie und ohne Beschreibung wurde angenommen. |
+| Lernmaterial | DOCX-, PPTX- und XLSX-Testcontainer wurden bytegleich zurückgegeben. Ungültige Container und ein VBA-Eintrag wurden abgelehnt. Die Strukturprüfung ersetzt keine Prüfung in den Office-Programmen. |
+| Alte App-Version | Aufrufe der neuen Skript- und Stylesheet-Pfade lieferten die zum Paket gehörenden Bytes. |
 | 99,9 Prozent des Testlimits | Vorhandene Beiträge und Dateien blieben erhalten. |
 | Volle Kapazität | Null Feed-Beiträge und null Chatnachrichten. Auch die letzten 100 Beiträge und die normalen Chatfotos waren weg. |
 | Erhalt der geschützten Daten | Kontakte und unveränderte Schachstellung vorhanden. Das Dokument im Lernarchiv stimmte bytegenau mit der ursprünglichen Datei überein. |
@@ -24,6 +31,18 @@ Die Prüfungen liefen lokal mit Testkonten und eigenen temporären SQLite-Datenb
 Weitere Tests prüfen unter anderem Anmeldung, Sichtbarkeit, Rollen, Spielregeln, Preise, Buchungen, Ranglisten, Medien, Auszeichnungen, Web-App-Cache und Benachrichtigungen.
 
 ## Browserprüfung
+
+V14 lief mit Testkonten in WebKitGTK. Geprüft wurden unter anderem 320, 375, 390 und 1320 CSS-Pixel Breite. Der Dateidialog wurde über das sichtbare Bedienelement geöffnet. Die Testumgebung hat dem geöffneten Dialog lokale Testdateien übergeben.
+
+- Der Feed nahm ein Foto ohne Beschreibung, eine WAV-Datei ohne Kategorie und einen MOV-Film mit Kategorie an. Ein als JPG benannter ungültiger Anhang blieb mit einer Fehlermeldung im Formular. Entfernen leerte das Dateifeld.
+- Ein direkt ausgewähltes Textdokument kam im Lernarchiv an. Eine zweite Auswahl wurde aus dem Feed ins Archiv übernommen, entfernt und durch ein DOCX-Dokument ersetzt. Der Download-Link erschien nach dem Absenden.
+- Die Auswahl eines Chatfotos zeigte den Namen sowie den Preis. Das Entfernen der Auswahl und das Ein- und Ausblenden des Spiels bewahrten den Textentwurf. Die gesendete Textnachricht erschien im Gespräch.
+- Der Test öffnete ein Chatfoto, meldete es über die Bildansicht und rief den neuen Fall auf. Das Foto mit 1440 Pixeln Originalbreite erschien innerhalb des Dialogs. Für eine gemeldete Nachricht funktionierten die Großansicht und das Speichern der Entscheidung. Der Test einer Meldung über das Drei-Punkte-Menü bewahrte einen Entwurf.
+- Die vier Farben wurden im Feed gewechselt. Die separate HTML-Vorschau enthält Beispieldaten, Farben, Anhang und Bildvergrößerung. Sie hat keine Verbindung zum Server.
+
+### Frühere Browserprüfungen von V13
+
+Die folgenden Ergebnisse aus der Vorgängerversion sind als Vergleich erhalten. Unter V14 wurden die zugrunde liegenden automatisierten Prüfungen erneut ausgeführt.
 
 In WebKitGTK lief die Anwendung mit erfundenen Konten und Inhalten. Geprüft wurden Ansichten von 320, 375, 390 und 1260 CSS-Pixeln Breite. Die Dokumentbreite überschritt die sichtbare Breite in diesen Ansichten nicht.
 

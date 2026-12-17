@@ -18,6 +18,9 @@ function reactionBurst(rect, symbol = '✱') {
 }
 
 function points(value) { return Number(value || 0).toLocaleString('de-DE', { maximumFractionDigits: 1 }); }
+function postLabel(p){
+  return p.body||({image:'Foto',video:'Video',audio:'Musik'})[p.media?.kind]||'Beitrag';
+}
 function renderPostMedia(p) {
   const m = p.media;
   if (!m) return '';
@@ -30,90 +33,260 @@ function renderPostMedia(p) {
   }
   return m.kind === 'video'
     ? `<video class="post-media feed-video" controls playsinline preload="none" data-src="/media/${m.id}" aria-label="Video von ${esc(p.name)}"></video>`
-    : `<div class="audio-card" data-audio-card="${m.id}"><div class="record-art" aria-hidden="true"><span>f✱</span></div><div class="audio-info"><small>Musik</small><strong>${esc(p.body.slice(0,80))}</strong><span>Von ${esc(p.name)} · kostenlos anhören</span></div><button class="audio-play" data-action="play-music" data-id="${m.id}" aria-label="Musik von ${esc(p.name)} abspielen">▶</button><div class="audio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
+    : `<div class="audio-card" data-audio-card="${m.id}"><div class="record-art" aria-hidden="true"><span>f✱</span></div><div class="audio-info"><small>Musik</small><strong>${esc(p.body.slice(0,80)||'Musik von '+p.name)}</strong><span>Von ${esc(p.name)} · kostenlos anhören</span></div><button class="audio-play" data-action="play-music" data-id="${m.id}" aria-label="Musik von ${esc(p.name)} abspielen">▶</button><div class="audio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
 }
 
-function needsCategory(file) {
-  return !!file && !/\.(mp3|m4a|ogg|wav)$/i.test(file.name);
+/* File controls share one transfer path. Never send a second paid request
+   just because a progress event is late or an HTTP response is lost. */
+const uploadKind=file=>!file?'':/\.(jpe?g|jfif|png|webp|heic|heif|avif)$/i.test(file.name)?'image':
+  /\.(mp4|webm|mov|m4v)$/i.test(file.name)?'video':/\.(mp3|m4a|ogg|wav)$/i.test(file.name)?'audio':
+  /\.(pdf|docx|pptx|xlsx|txt|md|java|js|css|html|json)$/i.test(file.name)?'document':'';
+function needsCategory(file){return ['image','video'].includes(uploadKind(file));}
+function uploadToken(){
+  if(globalThis.crypto?.randomUUID)return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+function fileDescription(file){
+  const unit=file.size<1048576?'KB':'MB';
+  return file.name+' · '+(file.size/(unit==='KB'?1024:1048576)).toLocaleString('de-DE',{maximumFractionDigits:1})+' '+unit;
+}
+function fileHint(file,area){
+  if(!file)return '';
+  const kind=uploadKind(file);
+  if(area==='archive'&&kind!=='document')return 'Bitte wähle ein Dokument. Fotos, Videos und Musik kannst du im Feed posten.';
+  if(area==='chat'&&kind!=='image')return 'Im Chat kannst du ein Foto anhängen. Dokumente gehören ins Lernarchiv.';
+  if(area==='feed'&&kind==='document')return 'Dokumente kannst du im Lernarchiv hochladen.';
+  if(!kind)return 'Bitte wähle ein Foto, einen kurzen Film oder eine Musikdatei aus.';
+  const max=kind==='video'?100:kind==='audio'?25:10;
+  if(!file.size)return 'Diese Datei ist leer. Wähle bitte eine andere.';
+  if(file.size>max*1024**2)return `Diese Datei darf höchstens ${max} MB groß sein.`;
+  return '';
+}
+function transferNotice(el,text='',error=false){
+  if(!el)return;
+  el.hidden=!text;el.textContent=text;
+  el.classList.toggle('transfer-error',!!error);
+}
+function sendFile(route,fd,notice) {
+  return new Promise((resolve,reject)=>{
+    const req=new XMLHttpRequest();
+    req.open('POST','/api/'+route);
+    req.setRequestHeader('X-F-Request','1');
+    req.timeout=240000;
+    transferNotice(notice,'Datei wird hochgeladen …');
+    req.upload.onprogress=e=>{
+      if(!e.lengthComputable)return;
+      const percent=Math.floor(e.loaded*100/e.total);
+      transferNotice(notice,percent<100?`Hochladen · ${percent} %`:'Übertragen. Datei wird geprüft …');
+    };
+    req.onload=()=>{
+      let result;try{result=JSON.parse(req.responseText);}catch{}
+      if(!result||req.status<200||req.status>=300){
+        return reject(Error(result?.error||(req.status===413?'Diese Datei ist zu groß.':'Der Server konnte den Upload nicht bestätigen. Prüfe kurz, ob die Datei angekommen ist.')));
+      }
+      window.dispatchEvent(new CustomEvent('f:api',{detail:{route,result,write:true}}));resolve(result);
+    };
+    req.onabort=req.ontimeout=req.onerror=()=>reject(Error('Verbindung unterbrochen. Prüfe kurz, ob die Datei angekommen ist.'));
+    req.send(fd);
+  });
+}
+function lockUpload(form,busy){
+  if(!form)return;
+  form.setAttribute('aria-busy',String(busy));
+  for(const control of form.querySelectorAll('button,textarea,input,select')){
+    if(busy){if(!control.disabled){control.dataset.transferLock='1';control.disabled=true;}}
+    else if(control.dataset.transferLock){delete control.dataset.transferLock;control.disabled=false;}
+  }
+}
+function queuePreview(input,panel,area) {
+  const file=input.files[0];
+  const image=panel.querySelector('img'),name=panel.querySelector('[data-file-name]');
+  if(image){
+    if(image.dataset.previewUrl)URL.revokeObjectURL(image.dataset.previewUrl);
+    delete image.dataset.previewUrl;image.removeAttribute('src');image.hidden=true;
+    if(uploadKind(file)==='image'&&!fileHint(file,area)){
+      const url=URL.createObjectURL(file);
+      image.dataset.previewUrl=url;
+      image.onload=()=>{if(image.dataset.previewUrl===url)image.hidden=false;};
+      image.onerror=()=>{image.hidden=true;};
+      image.src=url;
+    }
+  }
+  if(name)name.textContent=file?fileDescription(file):'';
+  panel.hidden=!file;
+}
+function chooseFeedFile(){
+  const input=$('#post-file'),file=input.files[0];
+  postUploadToken=null;
+  $('#upload-rights input').checked=false;
+  $('#post-body').placeholder=file?'Beschreibung hinzufügen (freiwillig)':'Was gibt’s Neues?';
+  const form=$('#post-form'),bottom=form.querySelector('.composer-bottom'),submit=form.querySelector('button[type=submit]');
+  form.classList.toggle('has-file',!!file);
+  // With a file, put categories and consent before the single submit button.
+  if(file)form.insertBefore(submit,$('#post-transfer'));else bottom.append(submit);
+  bottom.hidden=uploadKind(file)==='document';
+  queuePreview(input,$('#post-attachment'),'feed');
+  $('#upload-rights').hidden=!file||uploadKind(file)==='document';
+  const error=fileHint(file,'feed');
+  transferNotice($('#post-transfer'),error,!!error&&uploadKind(file)!=='document');
+  $('#archive-instead').hidden=uploadKind(file)!=='document';
+  updateUploadPrice();
 }
 function updateUploadPrice() {
-  const hint = $('#upload-price'), file = $('#post-file')?.files[0];
-  if (!hint) return;
-  let mode=$('#photo-mode');if(!mode){const label=document.createElement('label');label.className='field';label.id='photo-mode-field';label.innerHTML='Foto-Sichtbarkeit<select id="photo-mode"><option value="once">Einmal pro Person · 20 Sekunden</option><option value="permanent">Mehrfach sichtbar · bis zur Löschung oder Speicherbereinigung</option></select>';hint.before(label);mode=label.querySelector('select');}$('#photo-mode-field').hidden=!file||! /\.(jpe?g|png|webp)$/i.test(file.name);
-
-  const category = categories.find(c => String(c.id) === $('#post-category').value);
-  const select=$('#post-category');
+  const hint=$('#upload-price'),file=$('#post-file')?.files[0],select=$('#post-category');
+  if(!hint||!select)return;
+  const kind=uploadKind(file),photo=kind==='image',category=categories.find(c=>String(c.id)===select.value);
+  const field=$('#photo-mode-field');
+  if(field)field.hidden=!photo;
   select.required=needsCategory(file);
   if(select.options?.[0])select.options[0].textContent=select.required?'Kategorie wählen':'Ohne Kategorie';
-  hint.hidden = !file;
-  if (!file) { const button=$('#post-form button[type="submit"]');if(button)button.textContent='Posten'; return; }
-  if (!category && needsCategory(file)) {
-    hint.textContent = 'Wähle eine Kategorie für dein Bild oder Video.';
-    const submit=$('#post-form button[type="submit"]');if(submit)submit.textContent='Posten';return;
-  }
-  const isImage = /\.(jpe?g|png|webp)$/i.test(file.name);
-  hint.textContent = isImage
-    ? `Foto hochladen: ${points(category.photo_price)} Beleidigungen. Andere zahlen einmalig ${points(category.photo_price)} zum Öffnen; du erhältst davon ${points(category.photo_price / 2)}. Dein Guthaben: ${points(user?.balance)}.`
-    : 'Hochladen ist kostenlos. Bitte bestätige die Dateirechte.';
-  const button = $('#post-form button[type="submit"]');
-  if (button) button.textContent = isImage ? `Foto posten · ${points(category.photo_price)} ✱` : 'Posten';
+  const button=$('#post-form button[type="submit"]');
+  if(button)button.hidden=kind==='document';
+  select.hidden=kind==='document';
+  if(button)button.textContent=photo&&category?`Posten · ${points(category.photo_price)} ✱`:'Posten';
+  hint.hidden=!file;
+  if(!file)return;
+  if(!category&&select.required){hint.textContent='Wähle eine Kategorie für dein Bild oder Video.';return;}
+  hint.textContent=photo
+    ? `Foto hochladen: ${points(category.photo_price)} Beleidigungen. Beim Öffnen bekommst du jeweils ${points(category.photo_price/2)}.`
+    : kind==='audio'?'Musik hochladen ist kostenlos. Die Kategorie ist freiwillig.':kind==='video'?'Video hochladen ist kostenlos. Höchstens 3 Minuten.':'';
+  hint.hidden=!hint.textContent;
 }
-
-async function validateLocalFile(file) {
-  const image = /\.(jpe?g|png|webp)$/i.test(file.name), video = /\.(mp4|webm)$/i.test(file.name);
-  const limit = image ? 10 : video ? 100 : 25;
-  if (!file.size || file.size > limit * 1024 ** 2) throw Error(`Diese Datei darf höchstens ${limit} MB groß sein.`);
-  const audio = /\.(mp3|m4a|ogg|wav)$/i.test(file.name);
-  if (!image && !video && !audio) throw Error('Bitte wähle JPG, PNG, WebP, MP3, M4A, OGG, WAV, MP4 oder WebM.');
-  const url = URL.createObjectURL(file);
-  try {
-    await new Promise((resolve, reject) => {
-      const element = image ? new Image() : document.createElement(audio ? 'audio' : 'video');
-      const timer = setTimeout(() => finish(Error('Die Datei konnte nicht geprüft werden. Bitte exportiere sie erneut.')), 15000);
-      function finish(error) { clearTimeout(timer); element.onload = element.onerror = element.onloadedmetadata = null; element.removeAttribute('src'); if (!image) element.load(); error ? reject(error) : resolve(); }
-      element.onerror = () => finish(Error('Dein Browser kann diese Datei nicht öffnen. Bitte nutze ein unterstütztes Format.'));
-      if (image) element.onload = () => finish();
-      else { element.preload = 'metadata'; element.onloadedmetadata = () => finish(!Number.isFinite(element.duration) || element.duration <= 0 ? Error('Dateidauer unlesbar. Bitte exportiere die Datei erneut.') : video && element.duration > 180 ? Error('Videos dürfen höchstens 3 Minuten lang sein.') : null); }
-      element.src = url;
-    });
-  } finally { URL.revokeObjectURL(url); }
+function validateLocalFile(file) {
+  const error=fileHint(file,'feed');if(error)throw Error(error);
+  // Metadata decoding varies by browser. The server checks magic bytes,
+  // duration, image dimensions and codecs even when local preview is unavailable.
 }
-
-async function submitFeedPost(e) {
+async function submitFeedPost(e){
   e.preventDefault();
-  if (!requireUser('compose')) return;
-  const form = e.target, button = e.submitter;
-  const body = $('#post-body').value.trim(), category = categories.find(c => String(c.id) === $('#post-category').value);
-  if (!category && needsCategory($('#post-file').files[0])) { toast('Bitte wähle für die Datei eine Kategorie aus.'); $('#post-category').focus(); return; }
-  if (body.length < 3) { toast('Bitte schreibe mindestens drei Zeichen dazu.'); $('#post-body').focus(); return; }
-  const file = $('#post-file').files[0];
-  button.disabled = true;
-  try {
-    let charged = 0;
-    if (file) {
-      if (!form.querySelector('[name="rights"]').checked) throw Error('Bitte bestätige die Rechte an dieser Datei.');
-      await validateLocalFile(file);
-      const price = /\.(jpe?g|png|webp)$/i.test(file.name) ? category.photo_price : 0;
-      if (price && user.balance < price) throw Error('Für dieses Foto fehlen Beleidigungen. Hole zuerst deine Tagespunkte ab.');
-      if (!postUploadToken) postUploadToken = crypto.randomUUID();
-      const fd = new FormData();
-      fd.set('body', body); fd.set('category', category?.id||''); fd.set('rights', 'true'); fd.set('file', await globalThis.fMedia?.prepare(file)||file);
-      fd.set('viewMode',$('#photo-mode')?.value||'once');fd.set('expectedPrice', price); fd.set('uploadToken', postUploadToken);
-      const result = await api('upload-post', fd);
-      if (result.reset) {
-        postUploadToken = null;
-        await refresh();
-        toast('Speicher geleert. Bitte poste den Beitrag nach dem Film erneut.');
-        return;
+  if(!requireUser('compose'))return;
+  const form=e.target,notice=$('#post-transfer'),input=$('#post-file'),file=input.files[0];
+  if(form.getAttribute('aria-busy')==='true')return;
+  const body=$('#post-body').value.trim(),category=categories.find(c=>String(c.id)===$('#post-category').value);
+  const fail=(text,control)=>{transferNotice(notice,text,true);control?.focus();};
+  if(file){
+    try{validateLocalFile(file);}catch(err){return fail(err.message);}
+    if(!category&&needsCategory(file))return fail('Wähle eine Kategorie für dein Bild oder Video.',$('#post-category'));
+    if(!form.querySelector('[name=rights]').checked)return fail('Bitte bestätige die Rechte an dieser Datei.',$('#upload-rights input'));
+  }else if(body.length<3)return fail('Bitte schreibe mindestens drei Zeichen.',$('#post-body'));
+  const price=uploadKind(file)==='image'?category.photo_price:0;
+  if(price&&user.balance<price)return fail('Dein Guthaben reicht für dieses Foto noch nicht aus. Öffne oben dein Guthaben.');
+  lockUpload(form,true);
+  try{
+    let charged=0;
+    if(file){
+      transferNotice(notice,'Datei wird vorbereitet …');
+      const viewMode=$('#photo-mode').value;
+      postUploadToken??=uploadToken();
+      const fd=new FormData();
+      fd.set('body',body);fd.set('category',category?.id||'');fd.set('rights','true');
+      fd.set('viewMode',viewMode);fd.set('expectedPrice',price);fd.set('uploadToken',postUploadToken);
+      fd.set('file',await globalThis.fMedia?.prepare(file)||file);
+      const result=await sendFile('upload-post',fd,notice);
+      if(result.reset){
+        postUploadToken=null;await refresh();
+        transferNotice(notice,'Speicher geleert. Bitte poste den Beitrag nach dem Film erneut.',true);return;
       }
-      charged = result.charged || 0;
-    } else await api('post', { body, category: category?.id || null });
-    form.reset(); updateUploadPrice(); postUploadToken = null; $('#upload-rights').hidden = true; $('#upload-price').hidden = true;
-    $('#char-count').textContent = '0 / 280'; button.textContent = 'Posten';
-    filter = 'Alle'; sort = 'new'; $('#sort').value = 'new'; await refresh();
-    toast(charged ? `Foto veröffentlicht. ${points(charged)} Beleidigungen abgezogen.` : 'Dein Beitrag ist veröffentlicht.');
-  } catch (error) { toast(error.message); } finally { button.disabled = false; }
+      charged=result.charged||0;
+    }else await api('post',{body,category:category?.id||null});
+    form.reset();chooseFeedFile();$('#char-count').textContent='0 / 280';
+    filter='Alle';sort='new';$('#sort').value='new';
+    try{await refresh();}catch{transferNotice(notice,'Gespeichert. Lade die Seite für den aktuellen Feed neu.');return;}
+    toast(charged?`Foto veröffentlicht. ${points(charged)} Beleidigungen abgezogen.`:'Dein Beitrag ist veröffentlicht.');
+  }catch(err){fail(err.message);}finally{lockUpload(form,false);}
 }
+function clearAttachment(input){
+  if(!input||input.disabled)return;
+  input.value='';input.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function assignAttachment(input,files,area) {
+  if(!input||input.disabled)return;
+  const status=area==='feed'?$('#post-transfer'):area==='chat'?$('#chat-transfer'):$('#extra-transfer');
+  if(files.length!==1){transferNotice(status,'Bitte wähle eine einzelne Datei aus.',true);return;}
+  try{
+    const transfer=new DataTransfer();transfer.items.add(files[0]);input.files=transfer.files;
+    if(!input.files.length)throw Error();
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  }catch{transferNotice(status,'Bitte nutze die Dateiauswahl.',true);}
+}
+for(const eventName of ['dragover','dragleave','drop','paste'])document.addEventListener(eventName,e=>{
+  const form=e.target.closest?.('#post-form,#message-form,#extra-form');
+  if(!form)return;
+  if(eventName==='dragleave'){if(!form.contains(e.relatedTarget))form.classList.remove('drop-target');return;}
+  const data=e.clipboardData||e.dataTransfer;
+  if(!data||!(data.files?.length||Array.from(data.types||[]).includes('Files')))return;
+  e.preventDefault();
+  if(eventName==='dragover'){form.classList.add('drop-target');return;}
+  form.classList.remove('drop-target');
+  const area=form.id==='post-form'?'feed':form.id==='message-form'?'chat':'archive';
+  assignAttachment(form.querySelector('input[type=file]'),data.files,area);
+});
+
+
+
+async function submitMessage(e) {
+  e.preventDefault();
+  const form=e.target,rid=chatId;
+  if(form.getAttribute('aria-busy')==='true')return;
+  const inp=form.querySelector('#message-input'),input=form.querySelector('#chat-file'),notice=$('#chat-transfer');
+  const text=inp.value.trim(),file=input.files[0];
+  if(!file&&!text)return;
+  const visible=()=>form.isConnected&&chatId===rid;
+  let photoSent=false;
+  lockUpload(form,true);
+  try{
+    const error=fileHint(file,'chat');
+    if(error)throw Error(error);
+    if(user.balance<(text?5:0)+(file?20:0))throw Error('Dafür hast du nicht genug Beleidigungen.');
+    transferNotice(notice);
+    if(file){
+      transferNotice(notice,'Foto wird vorbereitet …');
+      form.dataset.photoToken??=uploadToken();
+      const fd=new FormData();
+      fd.set('request',rid);fd.set('rights','true');fd.set('expectedCost','20');
+      fd.set('sendToken',form.dataset.photoToken);
+      fd.set('file',await globalThis.fMedia?.prepare(file)||file);
+      const upload=await sendFile('upload-chat',fd,notice);
+      delete form.dataset.photoToken;
+      if(upload.reset){await refresh();throw Error('Speicher geleert. Bitte sende das Foto nach dem Film erneut.');}
+      input.value='';photoSent=true;
+      if(visible())$('#chat-attachment').hidden=true;
+    }
+    if(text){
+      if(form.dataset.textSignature!==text){
+        form.dataset.textSignature=text;form.dataset.textToken=uploadToken();
+      }
+      await api('message',{request:rid,body:text,expectedCost:5,sendToken:form.dataset.textToken});
+      delete form.dataset.textSignature;delete form.dataset.textToken;
+      if(inp.value.trim()===text)inp.value='';
+    }
+    transferNotice(notice);
+    try{
+      user=(await api('me')).user;updateWallet();
+      if(visible())await loadMessages();
+      if(visible())$('#messages').scrollTop=$('#messages').scrollHeight;
+    }catch{transferNotice(notice,'Gesendet. Der Chat konnte noch nicht aktualisiert werden.');}
+    if(visible()&&!file){lockUpload(form,false);inp.focus();}
+  }catch(err){
+    const detail=(photoSent?'Das Foto wurde gesendet. Der Text steht noch im Eingabefeld. ':'')+err.message;
+    if(visible())transferNotice(notice,detail,true);else toast(detail);
+    if(photoSent&&visible()){try{user=(await api('me')).user;updateWallet();if(visible())await loadMessages();}catch{}}
+  }finally{lockUpload(form,false);if(visible())updateChatSendPrice();}
+}
+function chooseDocument(){
+  const input=$('#extra-file'),file=input.files[0],title=$('#extra-title'),body=$('#extra-body');
+  const error=fileHint(file,'archive');
+  queuePreview(input,$('#extra-attachment'),'archive');
+  $('#extra-form [name=rights]').checked=false;
+  title.required=body.required=!file;
+  title.minLength=body.minLength=file?0:3;
+  if(!title.value||title.value===title.dataset.suggested){
+    title.value=file?file.name.replace(/\.[^.]+$/,'').slice(0,100):'';
+    title.dataset.suggested=title.value;
+  }
+  transferNotice($('#extra-transfer'),error,!!error);
+}
+
 
 function photoDialog() {
   let dialog = $('#photo-viewer');
@@ -132,7 +305,7 @@ async function displayPhoto(url, expiresIn = null) {
   const deadline = expiresIn === null ? null : Date.now() + expiresIn;
   dialog.dataset.mediaId=/\/media\/(\d+)/.exec(url)?.[1]||'';dialog.dataset.chat=String(modalView==='chat');
   dialog.dataset.once = String(deadline !== null);
-  dialog.innerHTML = `<button class="modal-close" data-action="close-photo" aria-label="Foto schließen">×</button><h2 id="photo-title">${deadline ? 'Einmal-Foto' : 'Foto ansehen'}</h2><p id="photo-time" role="status">Foto wird geladen …</p><div id="photo-content"></div><p class="form-hint">${deadline ? 'Nach dem Schließen oder Ablauf nicht erneut zu öffnen. Screenshots und externe Kopien können technisch nicht verhindert werden.' : 'Bereits freigeschaltet. Erneutes Ansehen ist kostenlos. Screenshots können weder zuverlässig verhindert noch erkannt werden.'}</p>`;
+  dialog.innerHTML = `<button class="modal-close" data-action="close-photo" aria-label="Foto schließen">×</button><h2 id="photo-title">${deadline ? 'Einmal-Foto' : 'Foto ansehen'}</h2><p id="photo-time" role="status">Foto wird geladen …</p><div id="photo-content"></div><button class="text-link report-photo" data-action="report" data-type="media" data-id="${dialog.dataset.mediaId}">Foto melden</button><p class="form-hint">${deadline ? 'Nach dem Schließen oder Ablauf nicht erneut zu öffnen. Screenshots und externe Kopien können technisch nicht verhindert werden.' : 'Bereits freigeschaltet. Erneutes Ansehen ist kostenlos. Screenshots können weder zuverlässig verhindert noch erkannt werden.'}</p>`;
   if (!dialog.open) dialog.showModal();
   clearInterval(photoTimer);
   if (deadline) photoTimer = setInterval(() => {
@@ -183,13 +356,17 @@ function updateChatSendPrice(){
   const input=$('#message-input'),file=$('#chat-file')?.files[0],form=$('#message-form');if(!input||!form)return;
   const cost=(input.value.trim()?5:0)+(file?20:0),button=form.querySelector('button[type="submit"]');
   if(button){button.textContent=(cost||5)+' ↗';button.setAttribute('aria-label','Senden für '+(cost||5)+' Beleidigungen');button.disabled=!cost;}
-  const attachment=$('#chat-attachment');if(attachment){attachment.hidden=!file;if(file){attachment.querySelector('span').textContent=file.name;}}
+  const attachment=$('#chat-attachment');if(attachment){attachment.hidden=!file;if(file){attachment.querySelector('span').textContent=fileDescription(file);}}
 }
 
 async function renderChatScreen(id, person) {
   gamesVisible = false; chatId = id; chatPerson = person;
-  showModal(`<div class="chat-heading"><button class="chat-back" data-action="chats" aria-label="Zurück zu Chats">←</button>${avatar(person)}<div><h2 id="modal-title">${esc(person.name)}</h2></div></div><div class="chat-tools"><button class="mini-button" id="games-toggle" data-action="chat-games" aria-expanded="false" aria-controls="chat-games">Spiele öffnen</button><button class="mini-button" data-action="report" data-type="user" data-id="${person.id}">Melden</button><button class="block-chat" data-action="block" data-id="${person.id}">Blockieren</button></div><section id="chat-games" class="chat-games" hidden aria-label="Spiele für diesen Einzelchat"></section><div class="messages" id="messages" aria-live="polite"></div><div id="chat-attachment" class="chat-attachment" hidden><span data-user-content></span><button type="button" data-action="remove-chat-photo" aria-label="Foto entfernen">×</button></div><form id="message-form" class="chat-form"><label class="sr-only" for="message-input">Deine Nachricht</label><input id="message-input" name="body" maxlength="1000" autocomplete="off" placeholder="Nachricht"><label class="upload-label" title="Foto senden"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15.8" cy="9" r="1.5"/></svg><input id="chat-file"  type="file" accept="image/jpeg,image/png,image/webp" aria-label="Chat-Foto auswählen · Senden kostet 20 Beleidigungen"></label><button class="button dark" type="submit" aria-label="Nachricht senden">5 ↗</button></form><details class="chat-prices"><summary aria-label="Preise und Sichtbarkeit">Text 5 · Foto 20 · Lesen kostenlos</summary><p>Ein Foto ist für die andere Person einmal 20 Sekunden sichtbar. Nachrichten und Fotos werden bei vollem Speicher zurückgesetzt. Offene Meldungen bleiben bis zur Entscheidung bei der Moderation.</p></details>`, 'chat');
-  chatId = id;$('#message-input').addEventListener('input',updateChatSendPrice);$('#chat-file').addEventListener('change',updateChatSendPrice);updateChatSendPrice();
+  showModal(`<div class="chat-heading"><button class="chat-back" data-action="chats" aria-label="Zurück zu Chats">←</button>${avatar(person)}<div><h2 id="modal-title">${esc(person.name)}</h2></div></div><div class="chat-tools"><button class="mini-button" id="games-toggle" data-action="chat-games" aria-expanded="false" aria-controls="chat-games">Spiele öffnen</button><button class="mini-button" data-action="report" data-type="user" data-id="${person.id}">Melden</button><button class="block-chat" data-action="block" data-id="${person.id}">Blockieren</button></div><section id="chat-games" class="chat-games" hidden aria-label="Spiele für diesen Einzelchat"></section><div class="messages" id="messages" aria-live="polite"></div><div id="chat-attachment" class="chat-attachment" hidden><span data-user-content></span><button type="button" data-action="remove-chat-photo" aria-label="Foto entfernen">×</button></div><p id="chat-transfer" class="transfer-note" role="status" hidden></p><form id="message-form" class="chat-form"><label class="sr-only" for="message-input">Deine Nachricht</label><input id="message-input" name="body" maxlength="1000" autocomplete="off" placeholder="Nachricht"><label class="upload-label" title="Foto senden"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15.8" cy="9" r="1.5"/></svg><input id="chat-file"  type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.jpg,.jfif,.jpeg,.png,.avif,.webp,.heic,.heif" aria-label="Chat-Foto auswählen · Senden kostet 20 Beleidigungen"></label><button class="button dark" type="submit" aria-label="Nachricht senden">5 ↗</button></form><details class="chat-prices"><summary aria-label="Preise und Sichtbarkeit">Text 5 · Foto 20 · Lesen kostenlos</summary><p>Ein Foto ist für die andere Person einmal 20 Sekunden sichtbar. Nachrichten und Fotos werden bei vollem Speicher zurückgesetzt. Offene Meldungen bleiben bis zur Entscheidung bei der Moderation.</p></details>`, 'chat');
+  chatId = id;$('#message-input').addEventListener('input',updateChatSendPrice);$('#chat-file').addEventListener('change',()=>{
+    delete $('#message-form').dataset.photoToken;
+    const error=fileHint($('#chat-file').files[0],'chat');transferNotice($('#chat-transfer'),error,!!error);
+    updateChatSendPrice();
+  });updateChatSendPrice();
   const load = () => Promise.all([loadMessages(), loadChatGames()]);
   await load(); if(chatId!==id||modalView!=='chat')return; chatTimer = setInterval(() => load().catch(() => {}), 2500);
 }
@@ -202,7 +379,7 @@ async function loadChatMessages() {
   if (old === signature) return;
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   box.dataset.signature = signature;
-  box.innerHTML = data.messages.length ? data.messages.map(m => `<div class="message ${m.sender === user.id ? 'mine' : ''}">${m.mediaId ? ['ready', 'own'].includes(m.photoState) ? `<button class="chat-photo-button" data-action="view-chat-photo" data-id="${m.mediaId}">${m.photoState === 'own' ? 'Dein Foto ansehen · kostenlos' : 'Foto öffnen · einmal 20 Sek. · kostenlos'}</button>` : `<span class="expired-photo">${m.photoState === 'opened' ? 'Foto bereits geöffnet · nicht erneut verfügbar' : 'Foto abgelaufen'}</span>` : `<span class="message-body" data-user-content>${esc(m.body)}</span>`}<div class="message-meta"><time>${new Date(m.created).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><details class="message-options"><summary aria-label="Nachrichtenoptionen">···</summary><div class="message-options-list">${!m.mediaId ? '<button type="button" class="message-delete-button" data-action="delete-chat-text" data-id="'+m.id+'" data-own="'+(m.sender===user.id?'1':'0')+'">'+(globalThis.fMessageDelete?.label()||'Löschen')+'</button>' : ''}<button data-action="report" data-type="message" data-id="${m.id}" aria-label="Diese Nachricht melden">Melden</button></div></details></div></div>`).join('') : '<div class="empty">Euer Chat ist freigegeben.<br>Schreib etwas oder lade zu einem Spiel ein.</div>';
+  box.innerHTML = data.messages.length ? data.messages.map(m => `<div class="message ${m.sender === user.id ? 'mine' : ''}">${m.mediaId ? ['ready', 'own'].includes(m.photoState) ? `<button class="chat-photo-button" data-action="view-chat-photo" data-id="${m.mediaId}">${m.photoState === 'own' ? 'Dein Foto ansehen · kostenlos' : 'Foto öffnen · einmal 20 Sek. · kostenlos'}</button>` : `<span class="expired-photo">${m.photoState === 'opened' ? 'Foto bereits geöffnet · nicht erneut verfügbar' : 'Foto nicht mehr verfügbar'}</span>` : `<span class="message-body" data-user-content>${esc(m.body)}</span>`}<div class="message-meta"><time>${new Date(m.created).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><details class="message-options"><summary aria-label="Nachrichtenoptionen">···</summary><div class="message-options-list">${!m.mediaId ? '<button type="button" class="message-delete-button" data-action="delete-chat-text" data-id="'+m.id+'" data-own="'+(m.sender===user.id?'1':'0')+'">'+(globalThis.fMessageDelete?.label()||'Löschen')+'</button>' : ''}<button data-action="report" data-type="message" data-id="${m.id}" aria-label="${m.mediaId?'Dieses Foto melden':'Diese Nachricht melden'}" data-photo="${m.mediaId?'1':'0'}">${m.mediaId?'Foto melden':'Melden'}</button></div></details></div></div>`).join('') : '<div class="empty">Euer Chat ist freigegeben.<br>Schreib etwas oder lade zu einem Spiel ein.</div>';
   if (!data.messages.length && data.reset) box.innerHTML='<p class="reset-note" role="status">Der Chat wurde zurückgesetzt.</p>';
   if (atBottom || !old) box.scrollTop = box.scrollHeight;
 }
@@ -351,12 +528,73 @@ async function moreExtras(button) {
 async function showExtras(space = '') {
   if (!requireUser()) return;
   const data = await api('extras' + (space ? '?space=' + encodeURIComponent(space) : ''));
-  showModal(`<div class="modal-eyebrow">MEHR ALS EIN KONTER</div><h2 id="modal-title">Lernarchiv & Extras</h2><p>Ein kostenloser Platz für Lernmaterialien, Erklärungen und Projekte. Texte und Dokumente bleiben auch bei einem Speicherreset erhalten.</p><div class="extras-tabs"><button class="mini-button" data-action="extras-tab" data-space="">Alle</button>${data.spaces.map(s => `<button class="mini-button ${space === s.id ? 'selected' : ''}" data-action="extras-tab" data-space="${s.id}">${esc(s.name)}</button>`).join('')}</div><details class="extra-composer"><summary>＋ Eigenen Beitrag hinzufügen · kostenlos</summary><form id="extra-form"><label class="field" for="extra-space">Bereich</label><select id="extra-space" name="space" required><option value="">Bereich auswählen …</option>${data.spaces.map(s => `<option value="${s.id}" ${space === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><label class="field" for="extra-category">Kategorie</label><select id="extra-category" name="category"><option value="">Ohne Kategorie</option>${categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label class="field" for="extra-title">Titel</label><input id="extra-title" name="title" minlength="3" maxlength="100" required><label class="field" for="extra-body">Beschreibung, Erklärung oder Quellcode</label><textarea id="extra-body" name="body" minlength="3" maxlength="8000" rows="5" required></textarea><label class="field" for="extra-file">Dokument oder Code-Datei · freiwillig · maximal 10 MB</label><input id="extra-file" name="file" type="file" accept=".pdf,.txt,.md,.java,.js,.css,.html,.json"><label class="consent"><input name="rights" type="checkbox"><span>Bei einer Datei: Ich habe die Rechte, sie hier zu teilen.</span></label><p class="form-hint">Quellcode wird nur als Text bereitgestellt, nicht ausgeführt. Musik und Videos findest du im Feed unter den entsprechenden Filtern.</p><button class="button dark full">Kostenlos veröffentlichen ↗</button></form></details><div class="extra-entries">${archiveEntries(data,space) || '<div class="empty"><strong>Noch ganz unbeschrieben.</strong>Teile den ersten Lernzettel oder ein eigenes Projekt.</div>'}</div>`, 'extras');
+  showModal(`<div class="modal-eyebrow">MEHR ALS EIN KONTER</div><h2 id="modal-title">Lernarchiv & Extras</h2><p>Ein kostenloser Platz für Lernmaterialien, Erklärungen und Projekte. Texte und Dokumente bleiben auch bei einem Speicherreset erhalten.</p><div class="extras-tabs"><button class="mini-button" data-action="extras-tab" data-space="">Alle</button>${data.spaces.map(s => `<button class="mini-button ${space === s.id ? 'selected' : ''}" data-action="extras-tab" data-space="${s.id}">${esc(s.name)}</button>`).join('')}</div><details class="extra-composer"><summary>＋ Eigenen Beitrag hinzufügen · kostenlos</summary><form id="extra-form"><label class="field" for="extra-space">Bereich</label><select id="extra-space" name="space" required><option value="">Bereich auswählen …</option>${data.spaces.map(s => `<option value="${s.id}" ${(space||"lernarchiv") === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><label class="field" for="extra-category">Kategorie</label><select id="extra-category" name="category"><option value="">Ohne Kategorie</option>${categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label class="field" for="extra-title">Titel</label><input id="extra-title" name="title" minlength="3" maxlength="100" required><label class="field" for="extra-body">Beschreibung, Erklärung oder Quellcode</label><textarea id="extra-body" name="body" minlength="3" maxlength="8000" rows="3" required></textarea><label class="field" for="extra-file">Dokument oder Code-Datei · bis 10 MB</label><input id="extra-file" name="file" type="file" accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.java,.js,.css,.html,.json"><div class="file-preview" id="extra-attachment" hidden><span data-file-name data-user-content></span><button type="button" data-action="remove-extra-file" aria-label="Datei entfernen">×</button></div><p class="form-hint">PDF, Word, PowerPoint, Excel, Text oder Code. Bei einer Datei ist die Beschreibung freiwillig.</p><label class="consent"><input name="rights" type="checkbox"><span>Bei einer Datei: Ich habe die Rechte, sie hier zu teilen.</span></label><p class="form-hint">Quellcode wird als Text bereitgestellt.</p><p id="extra-transfer" class="transfer-note" role="status" hidden></p><button class="button dark full">Kostenlos veröffentlichen ↗</button></form></details><div class="extra-entries">${archiveEntries(data,space) || '<div class="empty"><strong>Noch ganz unbeschrieben.</strong>Teile den ersten Lernzettel oder ein eigenes Projekt.</div>'}</div>`, 'extras');
+  $('#extra-file').addEventListener('change',chooseDocument);
 }
 
+function caseAttachment(file) {
+  if(!file||file.available===false||!file.url) {
+    return '<div class="case-missing" role="status"><strong>Datei nicht mehr verfügbar</strong><p>Der ursprüngliche Anhang fehlt auf dem Server. Du kannst die Meldung trotzdem bearbeiten.</p></div>';
+  }
+  const src=esc(file.url);
+  const player=file.kind==='image'
+    ? `<button class="case-picture" data-action="case-zoom" type="button" aria-label="Gemeldetes Foto vergrößern"><img src="${src}" alt="Gemeldetes Foto"><span>Vergrößern</span></button>`
+    : file.kind==='video'?`<video controls playsinline preload="metadata" src="${src}"></video>`:`<audio controls preload="metadata" src="${src}"></audio>`;
+  return `<figure class="case-attachment">${player}<figcaption hidden role="alert">Dieser Anhang konnte nicht geladen werden. <button type="button" class="text-link" data-action="case-retry">Erneut laden</button></figcaption></figure>`;
+}
+function caseContent(data) {
+  const files=new Map(data.media.map(m=>[m.id,m]));
+  const conversation=data.conversation.map(m=>{
+    const id=m.media_id, isPhoto=m.photo||id;
+    const file=files.get(id);
+    let item='';
+    if(isPhoto){
+      item=caseAttachment(file);
+      files.delete(id);
+    }else{
+      item=`<p class="extra-text" data-user-content>${esc(m.body)}</p>`;
+    }
+    return `<article class="case-message"><header><strong data-user-content>${esc(m.name)}</strong><time>${esc(new Date(m.created).toLocaleString(document.documentElement.lang||'de-DE',{dateStyle:'short',timeStyle:'short'}))}</time></header>${item}</article>`;
+  }).join('');
+  const extra=[...files.values()].map(caseAttachment).join('');
+  const missing=data.report.target_type==='media'&&!files.size&&!conversation?caseAttachment(null):'';
+  return conversation+extra+missing;
+}
+function enlargeCasePhoto(button) {
+  const source=button.querySelector('img');
+  if(!source?.naturalWidth||modalView!=='admin-report')return;
+  const d=document.createElement('dialog');
+  d.className='case-zoom';d.setAttribute('aria-label','Gemeldetes Foto');
+  d.innerHTML='<button class="modal-close" type="button" aria-label="Schließen">×</button>';
+  d.append(source.cloneNode());document.body.append(d);
+  d.addEventListener('click',()=>d.close());
+  d.addEventListener('close',()=>d.remove(),{once:true});
+  d.showModal();
+}
+function casePlayerState(e) {
+  const node=e.target;
+  if(!node?.matches?.('.case-attachment img,.case-attachment video,.case-attachment audio'))return;
+  const box=node.closest('.case-attachment');
+  const failed=e.type==='error';
+  box.querySelector('figcaption').hidden=!failed;
+  (node.closest('.case-picture')||node).hidden=failed;
+}
+for(const event of ['error','load','loadedmetadata'])document.addEventListener(event,casePlayerState,true);
 async function showAdminReport(id) {
   const data=await api('admin/report?id='+id);
-  showModal(`<div class="modal-eyebrow">GEMELDETER INHALT</div><h2 id="modal-title">Meldung #${id}</h2><h3 data-user-content>${esc(data.author||'Unbekannt')}</h3><p data-user-content>${esc(data.report.reason||'Ohne zusätzliche Begründung.')}</p>${data.content?`<h3>${esc(data.content.title||data.content.category||'Beitrag')}</h3><p class="extra-text">${esc(data.content.body)}</p>`:''}${data.document?`<a class="text-link" download href="/api/admin/document?id=${id}">${esc(data.document.original_name)}</a>`:''}${(data.posts||[]).map(p=>`<p class="extra-text" data-user-content>${esc(p.body)}</p>`).join('')}${data.conversation.map(m=>`<div class="comment-card"><strong>${esc(m.name)}</strong><p>${esc(m.body)}</p><small>${time(m.created)}</small></div>`).join('')}${data.media.map(m=>m.kind==='image'?`<img class="post-media" loading="lazy" src="${esc(m.url)}" alt="Gemeldetes Foto">`:m.kind==='video'?`<video class="post-media" preload="none" controls src="${esc(m.url)}"></video>`:`<audio class="post-media" preload="none" controls src="${esc(m.url)}"></audio>`).join('')}<p class="form-hint">Der Beleg bleibt bis zur Entscheidung verfügbar. Bei Profilmeldungen ist nur das Gespräch mit der meldenden Person bis zum Meldezeitpunkt enthalten.</p>${decisionForm(data.report)}<button class="button outline full" data-action="admin">Zurück zur Übersicht</button>`,'admin-report');
+  if(!user?.isAdmin)return;
+  const type=data.report.target_type;
+  const title=({post:'Beitrag',comment:'Kommentar',media:'Anhang',message:'Nachricht',user:'Profil'})[type];
+  const note=type==='user'?' Bei Profilmeldungen siehst du das gemeinsame Gespräch bis zum Zeitpunkt der Meldung.':'';
+  const summary=type==='message'&&data.conversation.length?'':`<h3 data-user-content>${esc(data.author||'Unbekannt')}</h3>`;
+  showModal(`<div class="case-kind">${title}</div><h2 id="modal-title">Meldung #${id}</h2>
+    ${summary}<p class="case-reason" data-user-content>${esc(data.report.reason||'Ohne zusätzliche Begründung.')}</p>
+    ${data.content?`<h3 data-user-content>${esc(data.content.title||data.content.category||'Beitrag')}</h3><p class="extra-text">${esc(data.content.body)}</p>`:''}
+    ${data.document?`<a class="text-link" download href="/api/admin/document?id=${id}">${esc(data.document.original_name)}</a>`:''}
+    ${(data.posts||[]).map(p=>p.body?`<p class="extra-text" data-user-content>${esc(p.body)}</p>`:'').join('')}
+    ${caseContent(data)}
+    <p class="form-hint">Die Meldung bleibt bis zur Entscheidung offen.${note}</p>${decisionForm(data.report)}
+    <p id="decision-error" role="alert" hidden></p><button class="button outline full" data-action="admin">Zurück zur Übersicht</button>`,'admin-report');
 }
 
 function showPrivacyDetails() {
@@ -365,18 +603,31 @@ function showPrivacyDetails() {
 
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'extra-form' && e.target.id !== 'guess-form') return;
-  e.preventDefault(); const button = e.submitter; button.disabled = true;
+  e.preventDefault();
+  const form=e.target,notice=$('#extra-transfer');
+  if(form.getAttribute('aria-busy')==='true')return;
+  const fd=new FormData(form);
+  lockUpload(form,true);
   try {
-    const fd = new FormData(e.target);
-    if (e.target.id === 'guess-form') {
-      await api('game-action', { game: Number(e.target.dataset.id), version: Number(e.target.dataset.version), action: 'move', guess: Number(fd.get('guess')) });
+    if (form.id === 'guess-form') {
+      await api('game-action', { game: Number(form.dataset.id), version: Number(form.dataset.version), action: 'move', guess: Number(fd.get('guess')) });
       await loadChatGames(); return;
     }
-    const file = fd.get('file');
-    if (file?.size) { fd.set('rights', fd.get('rights') === 'on' ? 'true' : 'false'); await api('upload-extra', fd); }
-    else await api('extra', Object.fromEntries(['space', 'category', 'title', 'body'].map(k => [k, fd.get(k)])));
-    await showExtras(fd.get('space')); toast('Dein Extra ist veröffentlicht. Keine Beleidigungen abgezogen.');
-  } catch (error) { toast(error.message); } finally { button.disabled = false; }
+    const file=form.querySelector('#extra-file').files[0];
+    if(file){
+      const error=fileHint(file,'archive');
+      if(error)throw Error(error);
+      if(fd.get('rights')!=='on')throw Error('Bitte bestätige die Rechte an dieser Datei.');
+      fd.set('rights','true');await sendFile('upload-extra',fd,notice);
+    }else await api('extra', Object.fromEntries(['space','category','title','body'].map(k=>[k,fd.get(k)])));
+    if(form.isConnected){
+      form.reset();chooseDocument();transferNotice(notice,'Im Archiv gespeichert.');
+      try{await showExtras(fd.get('space'));}catch{return;}
+    }
+    toast('Dein Extra ist veröffentlicht. Keine Beleidigungen abgezogen.');
+  }catch(error){
+    if(notice?.isConnected)transferNotice(notice,error.message,true);else toast(error.message);
+  }finally{lockUpload(form,false);}
 });
 
 document.addEventListener('error', e => {

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createGameService } from './games.mjs';
 import { validateMedia } from './media-validation.mjs';
+import { validateOfficeFile } from './extras.mjs';
 import { createExtrasService } from './extras.mjs';
 import { createDinoService } from './dino.mjs';
 import { createResetService } from './reset-service.mjs';
@@ -77,7 +78,8 @@ CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY, post_id INTEGER NOT
 // Only link genuine legacy photo messages owned by their sender in that chat.
 if(!all('PRAGMA table_info(messages)').some(c=>c.name==='deleted'))db.exec('ALTER TABLE messages ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0');
 db.exec(`CREATE TABLE IF NOT EXISTS moderation_notices(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,report_id INTEGER NOT NULL UNIQUE,action TEXT NOT NULL,body TEXT NOT NULL,fine_percent REAL NOT NULL DEFAULT 0,fine_amount REAL NOT NULL DEFAULT 0,created INTEGER NOT NULL,read_at INTEGER);`);
-db.exec(`UPDATE messages SET media_id=(SELECT m.id FROM media m WHERE m.request_id=messages.request_id AND m.owner_id=messages.sender AND messages.body='[Foto:'||m.id||']') WHERE media_id IS NULL AND body LIKE '[Foto:%]';`);
+// Legacy chat-photo markers are migrated once by the case store. New text
+// messages must never become attachments based on what a user typed.
 const starterCategories=[['Alltag',5],['Schule & Uni',5],['Internet',8],['Beziehungen',10],['Sport',8],['Eiskunstlauf & Sport',8],['Politik & Diskussion',10],['Wissenschaften',8],['Gaming',8],['Musik',8],['Filme & Serien',8],['Bücher',5],['Technik',8],['Mode & Style',8],['Essen',5],['Reisen',8],['Tiere',5],['Memes',5],['Meinungen',5],['Fragen',0],['Kunst & Kreativität',8]];
 for(const [name,price] of starterCategories)run('INSERT OR IGNORE INTO categories(name,photo_price,created) VALUES(?,?,?)',name,price,Date.now());
 // Lima is the owner-selected administrator. Existing accounts are upgraded safely.
@@ -133,19 +135,47 @@ const dino=createDinoService({one,run,now,chatAccess,onResult:g=>studio.recordGa
 }});
 const extras=createExtrasService({dataDir,one,all,run,transact,now,postAccess,nextPostId:()=>resetService.nextId('posts')});
 const limits=new Map();
+// Bound memory on small instances. A second request waits for the current
+// decode instead of immediately failing when two people send a photo.
+const uploadQueue=[];
 let uploadInProgress=false;
+function enterUpload(req) {
+  if(!uploadInProgress){uploadInProgress=true;return Promise.resolve();}
+  if(uploadQueue.length>=4)throw [429,'Es gibt gerade viele Uploads. Bitte versuche es in Kürze erneut.'];
+  return new Promise((resolve,reject)=>{
+    const release=()=>{clearTimeout(timer);req.off('aborted',abort);resolve();};
+    const abort=()=>{
+      const index=uploadQueue.indexOf(release);
+      if(index<0)return;
+      uploadQueue.splice(index,1);clearTimeout(timer);req.off('aborted',abort);
+      reject([429,'Der Upload konnte noch nicht starten. Bitte versuche es erneut.']);
+    };
+    const timer=setTimeout(abort,30000);
+    req.once('aborted',abort);
+    uploadQueue.push(release);
+  });
+}
+function leaveUpload(){if(uploadQueue.length)uploadQueue.shift()();else uploadInProgress=false;}
+
 function rate(key,max,window=60000){const t=now();let arr=(limits.get(key)||[]).filter(x=>t-x<window);if(arr.length>=max)throw [429,'Kurz durchatmen. Bitte versuche es gleich noch einmal.'];arr.push(t);limits.set(key,arr);}
 setInterval(()=>{for(const [k,v] of limits)if(now()-v.at(-1)>3600000)limits.delete(k);run('DELETE FROM sessions WHERE expires<?',now());checkStorage();},300000).unref();
 function textField(b,k,min,max){const v=typeof b[k]==='string'?b[k].trim():'';if(v.length<min||v.length>max)throw [400,`${k==='body'?'Dein Text':'Deine Eingabe'} muss zwischen ${min} und ${max} Zeichen lang sein.`];return v;}
 function idField(b,k){const v=Number(b[k]);if(!Number.isSafeInteger(v)||v<1)throw [400,'Ungültige Auswahl.'];return v;}
 async function body(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>12000)throw [413,'Diese Eingabe ist zu lang.'];}try{return JSON.parse(s||'{}');}catch{throw [400,'Die Eingabe konnte nicht gelesen werden.'];}}
 async function rawBody(req,max){const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>max)throw [413,'Diese Datei ist zu groß.'];chunks.push(chunk);}return Buffer.concat(chunks);}
-function parseMultipart(buf,contentType){const m=/boundary=([^;]+)/i.exec(contentType||'');if(!m)throw [400,'Upload konnte nicht gelesen werden.'];const boundary=Buffer.from('--'+m[1].replace(/^"|"$/g,''));const out={fields:{},files:[]};let pos=0;while(true){const start=buf.indexOf(boundary,pos);if(start<0)break;const headStart=start+boundary.length+2;const next=buf.indexOf(boundary,headStart);if(next<0)break;const part=buf.subarray(headStart,next-2);pos=next;if(!part.length)continue;const sep=part.indexOf(Buffer.from('\r\n\r\n'));if(sep<0)continue;const head=part.subarray(0,sep).toString('utf8'),data=part.subarray(sep+4);const name=/name="([^"]+)"/i.exec(head)?.[1];if(!name)continue;const filename=/filename="([^"]*)"/i.exec(head)?.[1];if(filename){out.files.push({field:name,name:path.basename(filename),mime:/content-type:\s*([^\r\n]+)/i.exec(head)?.[1]?.trim()||'application/octet-stream',data});}else out.fields[name]=data.toString('utf8');}return out;}
+function parseMultipart(buf,contentType){const m=/boundary=([^;]+)/i.exec(contentType||'');if(!m)throw [400,'Upload konnte nicht gelesen werden.'];const boundary=Buffer.from('--'+m[1].trim().replace(/^"|"$/g,''));const out={fields:Object.create(null),files:[]};let pos=0;while(true){const start=buf.indexOf(boundary,pos);if(start<0)break;const headStart=start+boundary.length+2;const next=buf.indexOf(boundary,headStart);if(next<0)break;const part=buf.subarray(headStart,next-2);pos=next;if(!part.length)continue;const sep=part.indexOf(Buffer.from('\r\n\r\n'));if(sep<0)continue;const head=part.subarray(0,sep).toString('utf8'),data=part.subarray(sep+4);const name=/(?:^|;\s*)name="([^"]+)"/i.exec(head)?.[1];if(!name)continue;const filename=/filename="([^"]*)"/i.exec(head)?.[1];if(filename){out.files.push({field:name,name:path.basename(filename.replaceAll('\\','/')),mime:/content-type:\s*([^\r\n]+)/i.exec(head)?.[1]?.trim()||'application/octet-stream',data});}else out.fields[name]=data.toString('utf8');}return out;}
 function fileNameFor(file){return randomBytes(18).toString('hex')+path.extname(file.name).toLowerCase();}
 function isSuspended(u){return !!u.suspended_until&&u.suspended_until>now();}
 function requireActive(u){if(isSuspended(u))throw [403,'Dein Konto ist bis '+new Date(u.suspended_until).toLocaleString('de-DE')+' gesperrt.'];}
 const messageDeletion=createMessageDeletion({db,one,run,transact,now,chatAccess,managed:true});
-const moderation=createModeration({db,one,all,run,transact,eraseFile:name=>unlinkSync(path.join(mediaDir,path.basename(name)))});
+const moderation=createModeration({db,one,all,run,transact,
+  fileSize(name){
+    if(!name||name!==path.basename(name))return 0;
+    try{const stat=statSync(path.join(mediaDir,name));return stat.isFile()?stat.size:0;}
+    catch(e){if(e.code==='ENOENT')return 0;throw e;}
+  },
+  eraseFile:name=>unlinkSync(path.join(mediaDir,path.basename(name)))
+});
 function storageInfo(){
   const limit=Number(process.env.F_STORAGE_BYTES);
   const used=one('SELECT COALESCE(SUM(bytes),0) AS n FROM media WHERE purged=0').n+
@@ -191,6 +221,11 @@ const assetCache=new Map();
 for(const name of ['offline.js','studio.js','media-client.js','design-system.css','theme-boot.js','studio-translations.js'])staticFiles['/'+name]=[name,name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'];
 for(const name of ['night','pride','forest','ice'])staticFiles['/art/'+name+'.webp']=['art/'+name+'.webp','image/webp'];
 for(const name of ['night','pride','forest','ice','dino','chess','arcade'])staticFiles['/art/'+name+'.svg']=['art/'+name+'.svg','image/svg+xml'];
+// V13's worker matches by pathname even if ?v=14 is present. Distinct
+// public asset paths keep the new markup, event handlers and styles together.
+for(const name of ['app.js','features.js','design-system.css','media-client.js','studio-translations.js','i18n.js']){
+  staticFiles['/v14/'+name]=staticFiles['/'+name];
+}
 // MESSAGE-DELETE-1
 checkStorage();
 staticFiles['/message-delete-client.js']=['message-delete-client.js','text/javascript; charset=utf-8'];
@@ -227,7 +262,7 @@ const server=http.createServer(async(req,res)=>{
     const route=url.pathname.slice(5);
     if(req.method==='GET'){
       if(route==='chat-repair-status')return send(200,{active:true,repair:'chat-repair-2',version:2});
-      if(route==='design-status')return send(200,{active:true,version:'feindschaft-13',schema:13,themes:['night','pride','forest','ice'],features:['achievements','leaderboards','feedback','onboarding','dashboard','message-delete','chat-repair','media-optimization'],location:false});
+      if(route==='design-status')return send(200,{active:true,version:'feindschaft-14',schema:14,themes:['night','pride','forest','ice'],features:['achievements','leaderboards','feedback','onboarding','dashboard','message-delete','chat-repair','media-optimization','photo-reports','file-uploads'],location:false});
       if(route==='message-delete-status')return send(200,{active:true,version:'message-delete-1'});
       if(route==='me')return send(200,{user:safeUser(user)});
       if(route==='feed')return send(200,{reset:resetService.latest(),posts:feedRows(user?.id||0),members:one('SELECT COUNT(*) AS n FROM users WHERE demo=0').n});
@@ -288,7 +323,7 @@ const server=http.createServer(async(req,res)=>{
         const rid=idField(Object.fromEntries(url.searchParams),'request');const r=one('SELECT * FROM requests WHERE id=?',rid);
         if(!r||r.status!=='accepted'||![r.sender,r.receiver].includes(user.id)||blocked(r.sender,r.receiver))throw [403,'Dieser Chat ist nicht freigegeben.'];
         run("UPDATE activity_notices SET read_at=? WHERE user_id=? AND target=? AND type='messages' AND read_at IS NULL",now(),user.id,rid);
-        return send(200,{reset:resetService.latest(rid),messages:all('SELECT id,sender,body,created,media_id FROM (SELECT * FROM messages WHERE request_id=? AND deleted=0 AND NOT EXISTS(SELECT 1 FROM hidden_messages hm WHERE hm.message_id=messages.id AND hm.user_id=?) ORDER BY id DESC LIMIT 500) ORDER BY id',rid,user.id).map(m=>{const photo=m.media_id?one('SELECT * FROM media WHERE id=?',m.media_id):null;return {...m,mediaId:m.media_id,photoState:!m.media_id?null:!photo||photo.removed||photo.expires<=now()?'expired':photo.owner_id===user.id?'own':photo.opened_at?'opened':'ready'};})});
+        return send(200,{reset:resetService.latest(rid),messages:all('SELECT id,sender,body,created,media_id FROM (SELECT * FROM messages WHERE request_id=? AND deleted=0 AND NOT EXISTS(SELECT 1 FROM hidden_messages hm WHERE hm.message_id=messages.id AND hm.user_id=?) ORDER BY id DESC LIMIT 500) ORDER BY id',rid,user.id).map(m=>{const photo=m.media_id?one('SELECT * FROM media WHERE id=?',m.media_id):null;return {...m,body:m.media_id?'':m.body,mediaId:m.media_id,photoState:!m.media_id?null:!photo||photo.removed||photo.expires<=now()?'expired':photo.owner_id===user.id?'own':photo.opened_at?'opened':'ready'};})});
       }
       if(route==='member'){
         const target=idField(Object.fromEntries(url.searchParams),'id');const other=one('SELECT * FROM users WHERE id=?',target);
@@ -307,17 +342,21 @@ const server=http.createServer(async(req,res)=>{
       return send(200,{event:{...resetService.preview(),canClose:!!user.is_admin&&user.name.toLowerCase()==='lima'}});
     }
     const contentType=req.headers['content-type']||'';
-    if(contentType.startsWith('multipart/form-data')){
+    if(/^multipart\/form-data\b/i.test(contentType)){
       if(!user)throw [401,'Melde dich an, um Dateien hochzuladen.'];
       if(!['upload-post','upload-chat','upload-extra'].includes(route))throw [404,'Nicht gefunden.'];
       rate('upload:'+user.id,12);
-      // Avoid several in-memory multipart uploads exhausting a small Render instance.
-      if(uploadInProgress)throw [429,'Gerade läuft ein weiterer Upload. Bitte versuche es in einigen Sekunden erneut.'];
-      let parsed;uploadInProgress=true;
-      try{parsed=parseMultipart(await rawBody(req,route==='upload-extra'?11*1024**2:105*1024**2),contentType);}finally{uploadInProgress=false;}
+      const max=route==='upload-post'?105*1024**2:11*1024**2;
+      if(Number(req.headers['content-length'])>max)throw [413,'Diese Datei ist zu groß.'];
+      await enterUpload(req);
+      try{
+      const parsed=parseMultipart(await rawBody(req,max),contentType);
+      const checkAccount=()=>{const live=one('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?',digest(cookie),now());
+      if(!live||live.id!==user.id)throw [401,'Bitte melde dich erneut an.'];
+      requireActive(live);};checkAccount();
       let file=parsed.files.find(x=>x.field==='file');if(!file||parsed.files.length!==1)throw [400,'Bitte wähle genau eine Datei aus.'];
       if(parsed.fields.rights!=='true')throw [400,'Bitte bestätige, dass du die Rechte an der Datei hast.'];
-      if(route==='upload-extra'){reserveStorage(file.data.length);const result=extras.create(user,parsed.fields,file);checkStorage();return send(201,result);}
+      if(route==='upload-extra'){await validateOfficeFile(file);checkAccount();reserveStorage(file.data.length);const result=extras.create(user,parsed.fields,file);checkStorage();return send(201,result);}
       const info=validateMedia(file);
       if(route==='upload-post'){
         const token=String(parsed.fields.uploadToken||'');if(!/^[A-Za-z0-9_-]{16,100}$/.test(token))throw [400,'Bitte lade die Seite neu und versuche den Upload noch einmal.'];
@@ -325,11 +364,11 @@ const server=http.createServer(async(req,res)=>{
           const reset=!one('SELECT 1 FROM posts WHERE id=?',previous.post_id);
           return send(200,{id:previous.post_id,mediaId:previous.media_id,repeated:true,reset,user:safeUser(user)});
         }
-        const content=textField(parsed.fields,'body',3,280);const category=one('SELECT * FROM categories WHERE id=?',Number(parsed.fields.category));if(!category&&(info.kind!=='audio'||parsed.fields.category))throw [400,'Für Bilder und Videos brauchst du eine Kategorie.'];
+        const content=textField(parsed.fields,'body',0,280);const category=one('SELECT * FROM categories WHERE id=?',Number(parsed.fields.category));if(!category&&(info.kind!=='audio'||parsed.fields.category))throw [400,'Für Bilder und Videos brauchst du eine Kategorie.'];
         const price=info.kind==='image'?photoPrice(category):0;
         const viewMode=info.kind==='image'?parsed.fields.viewMode:'legacy';if(info.kind==='image'&&!['once','permanent'].includes(viewMode))throw [400,'Bitte wähle 20 Sekunden oder dauerhaft für das Foto.'];
         if(Number(parsed.fields.expectedPrice)!==price)throw [409,'Der Preis ist nicht bestätigt oder wurde geändert. Bitte prüfe den Kategorienpreis erneut.'];
-        file=await optimizeMedia(file,info.kind);
+        file=await optimizeMedia(file,info.kind);checkAccount();
         reserveStorage(file.data.length);
         let savedPath;
         try{const result=transact(()=>{
@@ -351,13 +390,15 @@ const server=http.createServer(async(req,res)=>{
         if(!one('SELECT 1 FROM media WHERE id=? AND removed=0',previous.mediaId))return send(200,{reset:true,repeated:true});
         return send(200,previous);
       }
-      file=await optimizeMedia(file,info.kind);
+      file=await optimizeMedia(file,info.kind);checkAccount();
+      chatAccess(user,rid);
       reserveStorage(file.data.length);
       let chatFile;
-      try{const result=paidAction(user.id,'chat-photo',parsed.fields.sendToken,()=>{debit(user.id,20,'chat-photo:'+user.id+':'+parsed.fields.sendToken,'Chat-Foto gesendet',parsed.fields.expectedCost);const mediaId=saveMedia(user,file,{requestId:rid,price:0});chatFile=path.join(mediaDir,one('SELECT file_name FROM media WHERE id=?',mediaId).file_name);run('INSERT INTO messages(id,request_id,sender,body,created,media_id) VALUES(?,?,?,?,?,?)',resetService.nextId('messages'),rid,user.id,'[Foto:'+mediaId+']',now(),mediaId);return {mediaId};});
+      try{const result=paidAction(user.id,'chat-photo',parsed.fields.sendToken,()=>{debit(user.id,20,'chat-photo:'+user.id+':'+parsed.fields.sendToken,'Chat-Foto gesendet',parsed.fields.expectedCost);const mediaId=saveMedia(user,file,{requestId:rid,price:0});chatFile=path.join(mediaDir,one('SELECT file_name FROM media WHERE id=?',mediaId).file_name);run('INSERT INTO messages(id,request_id,sender,body,created,media_id) VALUES(?,?,?,?,?,?)',resetService.nextId('messages'),rid,user.id,'',now(),mediaId);return {mediaId};});
         if(checkStorage({uid:user.id,cost:20}))return send(201,{reset:true,charged:0,user:safeUser(user)});
         activity.notify(r.sender===user.id?r.receiver:r.sender,user.id,'messages',rid,'photo:'+result.mediaId);
         return send(201,result);}catch(e){if(chatFile){try{unlinkSync(chatFile);}catch{}}throw e;}
+      }finally{leaveUpload();}
     }
     if(!contentType.startsWith('application/json'))throw [403,'Ungültige Anfrage. Bitte lade die Seite neu.'];
     // A custom request header and JSON enforce a same-origin browser request; CORS is never enabled.

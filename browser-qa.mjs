@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {app} from '../test-support.mjs';
+import {app,png} from '../test-support.mjs';
 import {chromium,webkit} from 'playwright';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url))),cleanups=[];
 const selected=process.argv.includes('--browser')?process.argv[process.argv.indexOf('--browser')+1]:'both';
@@ -34,6 +34,31 @@ try {
      assert.ok(sizing.doc<=sizing.inner+1,`${name} ${width} ${theme}: horizontal overflow ${JSON.stringify(sizing)}`);assert.ok(sizing.hero<=width+1);assert.ok(sizing.header<=width+1);
      await page.screenshot({path:path.join(root,'qa-results',`${name}-${width}-${theme}-feed.png`),fullPage:true});
     }
+    if(width===390){
+      // The file control must actually be reachable through its visible label.
+      const upload=async selector=>{
+        const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.click(selector)]);
+        await picker.setFiles({name:'Beispiel.png',mimeType:'image/png',buffer:png});
+      };
+      await upload('#post-form .upload-label');
+      await page.waitForSelector('#post-attachment img:not([hidden])');
+      assert.equal(await page.locator('#post-category').evaluate(el=>el.required),true);
+      await page.click('#post-attachment button');
+      assert.equal(await page.locator('#post-file').evaluate(el=>el.files.length),0);
+      await upload('#post-form .upload-label');
+      await page.selectOption('#post-category',{index:1});
+      await page.check('#upload-rights input');
+      const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/upload-post')),page.click('#post-form [type=submit]')]);
+      assert.equal(response.status(),201);
+      await page.waitForSelector('#post-attachment[hidden]',{state:'attached'});
+      await page.setInputFiles('#post-file',{name:'Notizen.txt',mimeType:'text/plain',buffer:Buffer.from('Notizen für die Prüfung')});
+      await page.click('#archive-instead');await page.waitForSelector('#extra-file');
+      assert.equal(await page.locator('#extra-file').evaluate(el=>el.files[0].name),'Notizen.txt');
+      await page.check('#extra-form [name=rights]');
+      const [doc]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/upload-extra')),page.click('#extra-form .button')]);
+      assert.equal(doc.status(),201);
+      await page.waitForSelector('.extra-entry a[download]');await page.evaluate(()=>closeModal());
+    }
     await page.evaluate(()=>fStudio.games());await page.waitForSelector('#modal .studio-game-tile');assert.equal(await page.locator('.studio-game-tile').count(),5);
     await page.screenshot({path:path.join(root,'qa-results',`${name}-${width}-games.png`)});
     await page.click('#modal .modal-close');await page.evaluate(async request=>{const d=await api('people'),r=d.requests.find(r=>r.id===request);await openChat(r.id,{id:r.sender===user.id?r.receiver:r.sender,name:r.name,color:r.color});},request);
@@ -41,6 +66,13 @@ try {
     await page.click('#games-toggle');await page.waitForSelector('#chat-games:not([hidden])');
     await page.click('#games-toggle');await page.waitForSelector('#chat-games[hidden]',{state:'attached'});
     assert.ok(await page.locator('#message-input').isVisible());
+    if(width===390){
+      await page.fill('#message-input','Entwurf');
+      await page.setInputFiles('#chat-file',{name:'Abend.png',mimeType:'image/png',buffer:png});
+      assert.match(await page.locator('#chat-attachment').innerText(),/Abend.png/);
+      await page.click('[data-action=remove-chat-photo]');
+      assert.equal(await page.inputValue('#message-input'),'Entwurf');
+    }
     await page.fill('#message-input','Nur für mich und für beide löschen testen.');await page.click('#message-form button[type=submit]');
     await page.waitForSelector('.message.mine .message-options summary');await page.locator('.message.mine .message-options summary').last().click();await page.locator('.message.mine .message-delete-button').last().click();
     assert.ok(await page.locator('text=Nur für mich').count());
