@@ -83,3 +83,289 @@ body.feindschaft-app.pwa-offline main{width:min(480px,calc(100vw - 36px));paddin
 .community-access{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 24px}.community-access .button{min-height:44px}
 .message-options{position:relative;margin-left:auto}.message-options summary{list-style:none;cursor:pointer;min-width:44px;min-height:36px;display:grid;place-items:center;font-size:22px;border-radius:10px}.message-options summary::-webkit-details-marker{display:none}.message-options[open]{width:100%}.message-options[open] summary{margin-left:auto;width:44px}.message-options-list{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border:1px solid currentColor;border-radius:12px}.message-options-list button{font-size:12px;min-height:40px;padding:8px 12px}.message-meta{flex-wrap:wrap;align-items:center}.message-options:not([open])>.message-options-list{display:none}
 #chat-games[hidden]{display:none!important}.chat-tools{flex-wrap:wrap;gap:8px}.chat-heading{padding-right:34px}.chat-heading>div{min-width:0}.chat-heading h2{overflow-wrap:anywhere}.chat-form{grid-template-columns:minmax(0,1fr) auto auto!important}.chat-form .upload-label{min-width:44px;width:44px;padding:10px!important}.chat-form input{min-width:0}.admin-form{display:flex;flex-wrap:wrap;gap:8px}.admin-form>*{min-width:0;max-width:100%}
+/* V13. Keep the four palettes and quieten the everyday screens. */
+:root, :root[data-theme=night],body[data-theme=night]{
+ --app-bg:#201e26;--panel:#27252e;--panel-soft:#2e2b35;--panel-raised:#35313e;--fg:#faf6f2;--subtle:#d3cbd5;--dim:#b5aebf;--edge:#45404f;
+ --accent:#e8b5ce;--accent-2:#c6b3e6;--accent-solid:#e3b8d2;--on-accent:#322235;--bubble:#49364d
+}
+:root[data-theme=forest],body[data-theme=forest]{
+ --app-bg:#17231f;--panel:#1d2c26;--panel-soft:#263730;--panel-raised:#2b3d34;--fg:#f6f5e8;--subtle:#cfdbcf;--dim:#acbfb2;--edge:#3c5147;
+ --accent:#a3d8b4;--accent-2:#dcd290;--accent-solid:#a3d8b4;--on-accent:#102b20;--bubble:#31503e
+}
+:root[data-theme=ice],body[data-theme=ice]{
+ --app-bg:#18212b;--panel:#1e2935;--panel-soft:#24313f;--panel-raised:#2b3948;--fg:#f4f7fa;--subtle:#d1dce7;--dim:#acbecd;--edge:#3a4b5c;
+ --accent:#add3ee;--accent-2:#c6cceb;--accent-solid:#add3ee;--on-accent:#14293a;--bubble:#304b64
+}
+:root[data-theme=pride],body[data-theme=pride]{
+ --app-bg:#291e29;--panel:#302531;--panel-soft:#3a2c3a;--panel-raised:#443246;--fg:#fff5ee;--subtle:#e8d5df;--dim:#c9b3c2;--edge:#574154;
+ --accent:#ffb8a5;--accent-2:#b6c3f5;--accent-solid:#ffc3a9;--on-accent:#382025;--bubble:#58384e
+}
+:root body.feindschaft-app{
+ --glow:transparent;--tint:color-mix(in srgb,var(--accent) 9%,transparent);--radius:12px;
+ --landscape:none; background:var(--app-bg)!important;line-height:1.45;font-size:15px;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-emoji:text
+}
+body.feindschaft-app :is(.button.dark,.button.dark:hover,#message-form button[type=submit],.header-wallet .wallet-plus) {
+ background:var(--accent-solid)!important;color:var(--on-accent)!important;border:0!important;box-shadow:none!important
+}
+body.feindschaft-app :is(.button,.mini-button,.activity-button,.text-link,.upload-label){font-size:14px;font-weight:550;letter-spacing:0;border-radius:8px;box-shadow:none}
+.feindschaft-app :is(.header,.app-rail,.mobile-nav,.header-actions,.header-inner){background:var(--app-bg)!important;box-shadow:none;backdrop-filter:none}
+.feindschaft-app :is(.header,.mobile-nav){border-radius:0;border-color:var(--edge)!important}
+.feindschaft-app .header-inner{min-height:66px;padding-block:10px;flex-wrap:nowrap}
+body.feindschaft-app .app-logo{display:inline-flex;align-items:center;justify-content:center;box-shadow:none;background:none;color:var(--accent);width:32px;height:36px;flex-shrink:0}
+.app-logo svg{width:100%;height:auto;transform:rotate(-9deg)}
+.feindschaft-app :is(.header .brand-name,.rail-brand>span:last-child){font:italic 700 24px/1.1 Georgia,"Times New Roman",serif;letter-spacing:-1px;color:var(--fg)}
+.feindschaft-app :is(.rail-brand,.header .brand){gap:6px;white-space:nowrap}
+.feindschaft-app :is(.rail-brand small,.header .brand-name small,.rail-label,.header-location>span,.ticker,.ambient-particles,.hero-shade,.hero-theme-label,.hero .eyebrow,.section-heading .eyebrow,.discovery-strip,.feed-view-toggle,.mobile-shortcuts,.modal-eyebrow,.rules-card,.chat-teaser,.hero-art,.theme-crossfade){display:none!important}
+.feindschaft-app .rail-links{margin-top:24px}
+.feindschaft-app :is(.rail-links,.rail-bottom)>button{font-size:14px;border:0!important;background:none!important;min-height:44px;letter-spacing:0}
+.feindschaft-app .rail-links>button.is-current{color:var(--accent);background:var(--tint)!important}
+.feindschaft-app .header-wallet{border:0;background:var(--tint);padding:5px 9px;min-height:38px;gap:5px;font-size:14px;font-weight:600;border-radius:8px}
+.feindschaft-app .header-wallet .coin-symbol{background:none;border:none;color:var(--accent);font-size:19px;width:17px;font-weight:400}
+.feindschaft-app .header-wallet .wallet-plus{display:none}
+.feindschaft-app .header-search{background:var(--panel);font-size:13px}
+.feindschaft-app .page{padding-top:4px}
+.feindschaft-app .hero{min-height:0!important;height:auto!important;border-radius:0;border:0!important;box-shadow:none!important;background:none!important;padding:24px 0 12px;margin:0}
+.feindschaft-app.signed-in .hero{display:none!important}
+.feindschaft-app .hero-copy{max-width:100%;padding:0}
+.feindschaft-app .hero h1{font-size:24px;letter-spacing:-.65px;max-width:100%;margin:0 0 8px}
+.feindschaft-app .hero-copy p{max-width:48ch;font-size:15px;line-height:1.45;margin:0 0 14px}
+.feindschaft-app .hero-actions{gap:16px;flex-wrap:wrap}
+.feindschaft-app .hero-actions button{font-size:14px;padding:8px 0;min-height:40px}
+.feindschaft-app .hero-actions .button{padding:9px 13px}
+#community-access{gap:8px 21px;align-items:center;margin:0 0 18px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--edge)}
+#community-access .button{border:0;padding:3px 0;min-height:40px;font-size:14px;background:none!important;color:var(--subtle)!important;letter-spacing:0;font-weight:450}
+#community-access .button[data-action=admin]{color:var(--accent)!important;font-weight:650}
+#community-access .button:hover{color:var(--accent)!important;text-decoration:underline;text-underline-offset:4px}
+@media(min-width:1001px){#community-access{display:none}.feindschaft-app .page{padding-top:22px}.header-location{display:none}.rail-links [data-action=music]{margin-bottom:0}}
+.feindschaft-app .section-heading{margin:0 0 13px}
+.feindschaft-app #feed-title{margin:0;font-size:24px;letter-spacing:-.7px;font-weight:650}
+.feindschaft-app .composer{padding:15px;border-radius:12px;border:1px solid var(--edge)!important;box-shadow:none!important;background:var(--panel)!important}
+.feindschaft-app .composer-top{align-items:flex-start;gap:11px}
+.feindschaft-app #post-body{font-size:16px;background:none!important;padding:5px 0;line-height:1.45;min-height:48px;height:56px;color:var(--fg)}
+.feindschaft-app .composer-bottom{display:flex;flex-wrap:nowrap;align-items:center;margin:6px 0 0;padding-top:10px;gap:8px}
+.feindschaft-app .composer-options{display:flex;min-width:0;flex:1;gap:8px;align-items:center;flex-wrap:nowrap}
+.feindschaft-app .composer :is(#post-category,.upload-label,button[type=submit]){flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;color:var(--fg);background:var(--panel-soft)!important;line-height:1.35;font-size:14px;border:1px solid var(--edge)!important;border-radius:8px;min-height:40px;height:auto;min-width:0;padding:8px 12px;box-shadow:none!important}
+.feindschaft-app .composer #post-category{flex:1 1 150px;min-width:0;max-width:200px;padding:7px 8px}
+.feindschaft-app .composer .upload-label{width:auto;background:none!important}
+.feindschaft-app .composer button[type=submit]{min-width:75px}
+.feindschaft-app :is(#upload-price,.consent,.field,.form-hint,.person-info small){font-size:13px;line-height:1.5}
+.feindschaft-app .feed-controls{margin:13px 0 0;gap:9px;border-bottom:1px solid var(--edge);align-items:center}
+.feindschaft-app .filter-tabs{gap:18px;overflow:auto;flex-wrap:nowrap;border:0}
+.feindschaft-app .filter-tabs button{font-size:14px;min-height:44px;padding:5px 0;white-space:nowrap;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--dim)!important}
+.feindschaft-app .filter-tabs button.selected{border-bottom:2px solid var(--accent)!important;color:var(--fg)!important;font-weight:650}
+#sort{border:none!important;color:var(--subtle)!important;background:none!important;min-height:40px;font-size:13px}
+#sample-note{margin:10px 0 0;font-size:12px;color:var(--dim)}
+#posts{display:block;margin:0;padding:0}
+#posts .post-card{box-shadow:none!important;background:none!important;border:0!important;border-bottom:1px solid var(--edge)!important;border-radius:0!important;padding:20px 0 13px;margin:0;transform:none}
+#posts .post-card .post-head{align-items:center;margin:0;gap:11px}
+#posts .post-card .post-body{font:400 17px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:0;margin:13px 0 9px;color:var(--fg)}
+#posts .post-author .author-button{font-size:15px;line-height:1.35;font-weight:650}
+#posts .post-author small{font-size:12px;line-height:1.4;color:var(--dim)}
+#posts .post-category{font-size:12px;line-height:1.4;color:var(--dim);background:none!important;border:0;padding:0;margin:0}
+#posts .post-actions{margin:5px 0 0;border:0;padding:0;gap:12px;min-height:36px}
+#posts .post-actions :is(button,.votes,.votes span){font-size:14px;color:var(--subtle)}
+#posts .post-actions button.active{color:var(--accent)}
+#posts .post-actions button svg{width:18px;height:18px}
+#posts .post-actions button,#posts .post-actions .votes>span{min-height:40px;align-items:center}
+#posts .post-menu summary{min-width:40px;min-height:40px}
+#posts .post-media{border-radius:9px}
+body.feindschaft-app .avatar{border:0;outline:0;box-shadow:none;background:var(--panel-raised)!important;color:var(--fg)!important;width:38px;height:38px;flex:0 0 38px;font-weight:600;font-size:16px}
+body.feindschaft-app :is(.avatar.lavender,.avatar.blue){background:#46445e!important;color:#ebe7ff!important}
+body.feindschaft-app .avatar.mint{background:#354e46!important;color:#d9f5ec!important}
+body.feindschaft-app .avatar.pink{background:#5e3948!important;color:#ffe5e8!important}
+body.feindschaft-app .avatar.yellow{background:#584835!important;color:#ffeeba!important}
+body.feindschaft-app :is(.sidebar>div,.sidebar>section,.studio-tile,.achievement-card,.studio-featured,.game-choice,.game-card,.chess-card,.person-row,.extra-card,.extra-composer,.comment-card,.menu-list){border-radius:10px;box-shadow:none;background:var(--panel)!important;border-color:var(--edge)!important}
+body.feindschaft-app footer .feedback-fab{position:static;display:inline-flex;box-shadow:none!important;background:none!important;border:0;font-size:14px;width:auto;height:auto;padding:6px 0;color:var(--subtle);transform:none;z-index:auto}
+.feindschaft-app .mobile-nav{border-radius:0;padding-block:6px calc(6px + env(safe-area-inset-bottom));min-height:57px}
+.feindschaft-app .mobile-nav button{font-size:12px;min-height:46px;color:var(--dim);font-weight:500;gap:3px}
+.feindschaft-app .mobile-nav button small{font-size:11px;letter-spacing:0}
+.feindschaft-app .mobile-nav .mobile-create{background:var(--accent-solid)!important;color:var(--on-accent)!important;width:42px;height:42px;min-height:42px;box-shadow:none;border:0;border-radius:50%}
+body.feindschaft-app dialog:not(.feed-reset-dialog){box-shadow:0 14px 50px #0004;border-radius:15px;background:var(--panel)!important;animation-duration:.14s}
+#modal :is(.studio-heading h2,h2#modal-title){font-size:24px;letter-spacing:-.5px;margin:3px 34px 18px 0;line-height:1.25}
+#modal .studio-heading{margin:0;padding:0;display:block}
+#modal .studio-heading>span{display:none}
+#modal .modal-close{right:10px;top:10px;position:absolute;display:grid;place-items:center;padding:0;width:42px;height:42px;font-size:24px;color:var(--subtle);background:var(--panel)!important;border:0;z-index:5}
+#modal :is(p,.game-card p,.comment-card p){font-size:14px;line-height:1.52}
+#modal .person-info strong,#modal .person-info .author-button{font-size:15px}
+#modal :is(.person-actions,.profile-actions,.studio-screen-actions) .button{font-size:13px;min-height:40px}
+#modal .modal-section-title{font-size:12px;letter-spacing:.6px}
+#modal .admin-form{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;margin:18px 0}
+#modal .admin-form label{display:grid;gap:6px;font-size:13px}
+#modal .admin-form>*:nth-child(n+3){grid-column:1/-1}
+#modal .admin-form :is(input,select){min-width:0}
+#modal .transaction-copy strong{font-size:14px}
+#modal .transaction-copy small{font-size:12px}
+#modal .theme-card{font-size:12px;min-width:0;padding:0;color:var(--fg)}
+#modal .theme-sample{display:block;height:44px;background:linear-gradient(120deg,#24222b 60%,#e3b8d2 60%)}
+#modal [data-theme-choice=ice] .theme-sample{background:linear-gradient(120deg,#18212b 60%,#add3ee 60%)}
+#modal [data-theme-choice=forest] .theme-sample{background:linear-gradient(120deg,#17231f 60%,#a3d8b4 60%)}
+#modal [data-theme-choice=pride] .theme-sample{background:linear-gradient(120deg,#302531 56%,#ffc3a9 56% 70%,#f698a8 70% 83%,#b6c3f5 83%)}
+#modal .studio-game-grid{display:flex;flex-direction:column;gap:0}
+#modal .studio-game-tile{display:flex;align-items:center;gap:15px;border:0;border-top:1px solid var(--edge);background:none!important;padding:12px 0;box-shadow:none;border-radius:0;min-height:88px;width:100%}
+#modal .studio-game-tile>div{padding:0;text-align:left}
+#modal .studio-game-tile h3{font-size:16px!important;margin:0}
+#modal .studio-game-tile p{font-size:13px!important;margin:3px 0;line-height:1.4}
+#modal .studio-game-tile small{font-size:12px;color:var(--accent)}
+#modal .game-drawing{flex:none;width:58px;height:58px;color:var(--accent);background:var(--tint);border-radius:50%;padding:5px;transform:rotate(-4deg)}
+#modal .studio-game-tile:nth-child(even) .game-drawing{color:var(--accent-2);transform:rotate(4deg)}
+#modal .game-choice .game-drawing{width:42px;height:42px;display:block;margin-bottom:8px}
+#modal .game-choice :is(span,small),#modal .achievement-card p{font-size:12px!important}
+#modal .game-choice strong,#modal .achievement-card h3{font-size:15px!important}
+#modal .share-card-preview{width:100%;height:auto;display:block;background:var(--app-bg);border-radius:10px}
+#modal .share-buttons{display:flex;flex-wrap:wrap;gap:8px}
+#modal .share-buttons button{min-width:110px;flex:1;font-size:14px;min-height:44px}
+#modal .share-buttons button:first-child{flex-basis:100%}
+#modal .reset-note,#posts .reset-note{padding:22px 10px;color:var(--subtle);font-size:15px;text-align:center}
+body:has(#modal[data-view=chat][open]){overflow:hidden;overscroll-behavior:none}
+#modal[data-view=chat][open]{height:min(780px,calc(var(--chat-height,100dvh) - 40px));width:630px;max-height:none;display:flex;flex-direction:column;padding:12px 18px 10px;overflow:hidden;box-shadow:none}
+#modal[data-view=chat] #modal-content{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
+#modal .chat-heading{flex:0 0 auto;gap:9px;margin:0;padding:0 43px 7px 0;min-height:50px;align-items:center;border-bottom:0;background:none!important}
+#modal .chat-heading #modal-title{font-size:18px!important;font-weight:650;letter-spacing:0!important;margin:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modal .chat-back{font-size:24px;width:35px;min-height:42px;flex-shrink:0;background:none!important;border:0}
+#modal .chat-tools{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap;padding:0 0 6px;margin:0;border-bottom:1px solid var(--edge)}
+#modal .chat-tools button{min-height:40px;padding:6px 4px;font-size:13px;font-weight:450;color:var(--subtle);background:none!important;border:0!important;box-shadow:none;line-height:1.2;white-space:normal;max-width:100%}
+#modal .chat-tools #games-toggle{font-weight:600;color:var(--accent);padding-inline:11px;background:var(--tint)!important}
+#modal #chat-games:not([hidden]){flex:1;min-height:0;max-height:none;height:auto;overflow-y:auto;margin:0;padding-block:12px;overscroll-behavior:contain}
+#modal #chat-games:not([hidden])~:is(#messages,#message-form,#chat-attachment,.chat-prices){display:none!important}
+#modal #messages{flex:1 1 0;min-height:0;max-height:none;height:auto;margin:0 0 6px;border-radius:0;background:none!important;display:flex;overflow-y:auto;overflow-x:hidden;padding:15px 0 10px;gap:9px;overscroll-behavior:contain}
+#modal #messages .message{border:0;color:var(--fg)!important;background:var(--panel-raised)!important;padding:10px 13px 4px;font-size:16px;line-height:1.42;flex-shrink:0;max-width:87%;box-shadow:none;border-radius:14px 14px 14px 4px;overflow-wrap:anywhere;white-space:normal}
+#modal #messages .message.mine{border-radius:14px 14px 4px 14px;background:var(--bubble)!important;color:var(--fg)!important}
+#modal .message-body{white-space:pre-wrap}
+#modal .message-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;line-height:1;margin:2px 0 0;gap:3px;color:var(--subtle)!important}
+#modal .message-meta time{font-size:11px;color:var(--subtle)!important}
+#modal .message-options{margin:0}
+#modal .message-options summary{font-size:22px;color:var(--subtle);background:none;line-height:1;min-width:36px;min-height:30px}
+#modal .message-options-list{border:0;padding:3px;gap:4px}
+#modal .message-options-list button{background:var(--panel)!important;border-radius:7px;color:var(--fg)!important;font-size:13px;min-height:42px;padding:5px 10px}
+#modal #message-form{position:static;display:grid!important;grid-template-columns:minmax(0,1fr) 44px auto!important;align-items:center;gap:6px;flex:0 0 auto;width:100%;padding:8px 0 0;margin:0;border:0;border-top:1px solid var(--edge);border-radius:0;background:none!important;box-shadow:none}
+#modal #message-input{height:44px;width:100%;min-width:0;padding:9px 12px;font-size:16px;line-height:1.4;border-radius:12px;grid-column:1;box-shadow:none}
+#modal #message-form .upload-label{width:44px!important;height:44px;min-width:0!important;display:grid!important;place-items:center;position:relative;grid-column:2;padding:0!important;overflow:hidden;background:none!important;color:var(--subtle);border:0!important;font-size:0}
+#modal #message-form .upload-label:before,#modal #message-form .upload-label:after{content:none!important}
+#modal #message-form .upload-label input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;padding:0;min-width:0}
+#modal #message-form .upload-label:focus-within{outline:2px solid var(--accent)}
+#modal #message-form button[type=submit]{height:44px;font-size:15px;grid-column:3;min-width:59px;padding:7px 10px;white-space:nowrap}
+#modal .chat-prices{flex:none;max-height:30%;overflow-y:auto}
+#modal .chat-prices summary{font-size:12px;padding:9px 0 5px;text-align:center;cursor:pointer;color:var(--dim)}
+#modal .chat-prices p{margin:3px 6px 8px;font-size:13px}
+#modal .chat-attachment[hidden]{display:none!important}
+@media(max-width:780px){
+ .feindschaft-app .header-inner{min-height:59px;padding:calc(7px + env(safe-area-inset-top)) 14px 7px;gap:6px}
+ .feindschaft-app .header-actions{gap:6px}
+ .feindschaft-app .header .brand-name{font-size:21px}
+ .feindschaft-app .header .app-logo{width:27px}
+ .feindschaft-app :is(.header .icon-button){width:34px;height:40px}
+ .feindschaft-app .composer{padding:12px}
+ .feindschaft-app .composer :is(.upload-label,button[type=submit],#post-category){font-size:13px;padding:7px 9px}
+ .feindschaft-app #post-form #post-category{max-width:none}
+ .feindschaft-app .composer #char-count{display:none}
+ .feindschaft-app .feed-controls{margin-top:7px}
+ .feindschaft-app .composer-options{gap:6px}
+ .feindschaft-app .composer-bottom{gap:6px}
+ .feindschaft-app .section-heading{display:none}
+ .feindschaft-app .page{padding-inline:15px}
+ #community-access{justify-content:space-between;gap:3px 11px;margin:0 0 12px;padding:0}
+ #community-access .button{font-size:13px;flex:auto}
+ #modal:not([data-view=chat]){padding:22px 19px;max-width:calc(100vw - 22px);max-height:calc(100dvh - 22px)}
+ #modal input:not([type=checkbox]),#modal textarea{font-size:16px}
+ #modal .theme-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #modal .theme-card{font-size:14px}
+ #modal .admin-form{grid-template-columns:1fr}
+}
+@media(max-width:780px),(max-height:520px){
+ #modal[data-view=chat][open]{position:fixed;inset:var(--chat-top,0px) 0 auto;margin:0;border-radius:0!important;border:0;max-width:100vw;width:100%;height:var(--chat-height,100dvh);max-height:var(--chat-height,100dvh);padding:calc(7px + env(safe-area-inset-top)) 13px calc(5px + env(safe-area-inset-bottom));transform:none!important;animation:none!important}
+ #modal[data-view=chat]>.modal-close{top:calc(7px + env(safe-area-inset-top));right:10px}
+}
+@media(max-width:365px){
+ .feindschaft-app .header-inner{padding-inline:9px}
+ .feindschaft-app .header .brand-name{font-size:18px}
+ .feindschaft-app .header-actions{gap:2px}
+ #community-access{gap:0 8px}
+ #community-access .button{font-size:12px}
+ .feindschaft-app .page{padding-inline:10px}
+ .feindschaft-app .composer :is(.upload-label,button[type=submit],#post-category){padding-inline:6px;font-size:12px;min-width:0}
+ .feindschaft-app .composer button[type=submit]{min-width:55px}
+ #modal .chat-tools{gap:6px}
+ #modal .chat-tools button{font-size:12px}
+}
+.short-chat #modal .chat-prices{display:none}
+.short-chat #modal[data-view=chat][open]{padding-block:4px}
+.short-chat #modal .chat-heading{min-height:40px;padding-bottom:0}
+.short-chat #modal .chat-tools{padding-bottom:3px}
+.short-chat #modal .chat-tools button{min-height:34px}
+.short-chat #modal[data-view=chat]>.modal-close{top:4px}
+.short-chat #modal #messages{padding-block:6px}
+.short-chat #modal #message-form{padding-top:4px}
+@media(prefers-reduced-motion:reduce){body.feindschaft-app dialog[open]{animation:none!important}}
+
+
+/* Narrow controls and dialogs. */
+#rail-moderation[hidden],.feindschaft-app [hidden]{display:none!important}
+#community-access button.button.dark[data-action=admin]{background:transparent!important;color:var(--accent)!important;min-height:38px}
+#modal .chat-prices summary{list-style:none}
+#modal .chat-prices summary::-webkit-details-marker{display:none}
+#modal .chat-prices summary:after{content:" ＋";color:var(--accent)}
+#modal .chat-prices[open] summary:after{content:" −"}
+#modal #message-form #message-input{background:var(--panel-soft)!important;border:1px solid var(--edge)!important;padding-left:11px}
+#modal #message-form #message-input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#modal .game-drawing{color:var(--accent)}
+#modal .achievement-card .text-link{display:block;font-size:13px;margin-top:5px}
+.feindschaft-app #post-form #post-category,.feindschaft-app #sort,#modal select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--subtle) 50%),linear-gradient(135deg,var(--subtle) 50%,transparent 50%)!important;background-position:calc(100% - 14px) center,calc(100% - 10px) center!important;background-size:4px 4px!important;background-repeat:no-repeat!important;background-color:var(--panel-soft)!important;padding-right:23px!important}
+.feindschaft-app #sort{background-color:transparent!important;width:auto;max-width:none;padding-left:3px!important;font-weight:500}
+.feindschaft-app #trending :is(small,button),.feindschaft-app .wallet-rules span{font-size:12px}
+#trending .trend-tabs button{font-size:12px}
+#trending .trend-item strong{font-size:14px}
+.feindschaft-app .wallet-icon,.feindschaft-app .coin-symbol,.feindschaft-app .post-actions .votes .like span{color:var(--accent);background:none;border:0;box-shadow:none}
+body.feindschaft-app .achievement-toast{top:auto;bottom:calc(76px + env(safe-area-inset-bottom));box-shadow:0 3px 16px #0003;border-color:var(--edge);padding:10px 13px;gap:9px;border-radius:10px;max-width:calc(100vw - 28px)}
+body.feindschaft-app .achievement-toast .achievement-icon{height:36px;width:36px}
+body.feindschaft-app .achievement-toast small{font-size:10px;letter-spacing:.3px}
+#posts .post-actions .votes{display:flex;align-items:center}
+#posts .post-actions .votes>span,#posts .post-actions .votes>button{display:inline-flex;align-items:center;min-height:40px}
+#posts .post-card .sample-tag{font-size:11px}
+.feindschaft-app .header-wallet{font-variant-numeric:tabular-nums;min-width:0;max-width:44vw}
+.feindschaft-app [data-wallet-value]{overflow:hidden;text-overflow:ellipsis}
+.feindschaft-app .composer-options .upload-label{overflow:hidden;position:relative}
+#modal .admin-form select{background-color:var(--panel-raised)!important}
+#modal .admin-form label{min-width:0}
+#modal .chat-tools button.block-chat{margin-left:auto}
+#modal .chat-prices summary{padding-block:8px 4px}
+#modal .chat-prices summary:focus-visible{outline-offset:-2px}
+#modal .chess-card .chess-board{max-width:440px}
+#modal .chess-card .chess-help{font-size:12px!important}
+#modal .chat-photo-button{color:var(--fg)!important;font-size:14px}
+#modal .comment-card button[data-action=admin-report]{display:flex;margin-top:10px}
+#modal :is(.transaction-copy,.transaction-amount){overflow-wrap:anywhere}
+#modal .extras-tabs button.selected{color:var(--on-accent)!important;background:var(--accent-solid)!important}
+#modal .extra-entry{overflow-wrap:anywhere}
+#modal .extra-entry .button{white-space:normal;max-width:100%}
+#modal [data-action=daily]{font-size:15px}
+#modal .modal-symbol:empty,#modal .modal-symbol:not(:has(*)){display:none}
+@media(min-width:601px) and (max-width:1000px){
+ body.feindschaft-app .rail-brand>span:last-child{display:none}
+ .feindschaft-app .rail-links>button{font-size:0}
+ body.feindschaft-app .rail-bottom>button{font-size:0}
+}
+@media(max-width:780px){
+ .feindschaft-app .filter-tabs{gap:15px}
+ #modal .game-card h3{font-size:17px}
+}
+@media(max-width:350px){
+ .feindschaft-app #community-access button{font-size:12px}
+}
+
+.feindschaft-app footer .footer-logo span{color:var(--accent);display:flex;align-items:center}.feindschaft-app footer .footer-logo svg{width:23px;height:23px}
+
+.feindschaft-app .filter-tabs{display:flex;align-items:center;min-width:0;flex:1;overflow:visible;mask-image:none}
+.feindschaft-app .filter-tabs button{flex:none}
+.feindschaft-app .topic-filter{min-width:0;flex:1;max-width:200px}
+.feindschaft-app #feed-topic{
+  width:100%;min-width:0;max-width:100%;padding:0 23px 0 0;min-height:44px;border:0!important;border-radius:0!important;
+  background:none!important;font-size:14px;color:var(--subtle);font-weight:500;text-overflow:ellipsis;cursor:pointer;
+  appearance:none;-webkit-appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--subtle) 50%),linear-gradient(135deg,var(--subtle) 50%,transparent 50%)!important;
+  background-position:calc(100% - 12px) center,calc(100% - 8px) center!important;background-size:4px 4px!important;background-repeat:no-repeat!important
+}
+.feindschaft-app #feed-topic.selected{color:var(--accent);border-bottom:2px solid currentColor!important;font-weight:650}
+.feindschaft-app #feed-topic:focus-visible{outline:2px solid var(--accent)}
+.feindschaft-app .feed-controls .sort{flex:none}
+@media(max-width:355px){.feindschaft-app #feed-topic{font-size:13px}.feindschaft-app .filter-tabs{gap:12px}}

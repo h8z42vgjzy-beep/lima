@@ -1,76 +1,69 @@
-# V12 – Nachtrag
+# Was sich in Feindschaft V13 ändert
 
-Die aktuellen Korrekturen und die geänderte Feed-Speicherregel stehen in README.md. Frühere Aussagen zur 28-Tage-Frist gelten ab V12 nur noch für Chat-Fotos, nicht für den Feed.
+Grundlage sind der Abschnitt „Was wir wirklich umsetzen“ im Design- und Entwicklungsplan, der vorhandene Stand V12 sowie die späteren Korrekturen zu Speicher, Moderation und Darstellung. Die zuletzt gewünschte vollständige Leerung von Feed und Chat ersetzt die frühere Auswahl der letzten 100 Beiträge.
 
-# Umsetzung der Word-Vorlage
+## Was bei vollem Speicher passiert
 
-Maßgeblich ist der Abschnitt **„Feindschaft (F) – Was wir wirklich umsetzen“** in der hochgeladenen Word-Datei vom 29. Oktober 2026. Die 13 eingebetteten Bilder wurden als Gestaltungsreferenzen geprüft. Ihre erfundenen Inhalte, Konten und zusätzlichen Schaltflächen werden nicht als bereits vorhandene Produktfunktionen ausgegeben.
-
-## Verbindliche Auswahl
-
-| Vorgabe | Umsetzung | Wesentliche Dateien |
-|---|---|---|
-| Flüssige Button-Animationen | Kurzes Eindrücken, sanftes Anheben, Fokusmarkierung; keine verzögerte Ausführung | `public/design-system.css` |
-| Eigene Animationen für vier Themes | Nachtblüte: violette Lichtimpulse; Pride: farbiges Erfolgskonfetti; Waldgrün: Scanline bei Erfolgen; Eisblau: Ripple | `public/studio.js`, `public/design-system.css` |
-| Sanfte Theme-Wechsel | Farbwechsel über ausgewählte CSS-Eigenschaften; Hintergrundbild mit Überblendung; Auswahl ohne Neuladen | `public/theme-boot.js`, `public/studio.js` |
-| Dezente Hintergrundpartikel | Acht kleine Partikel; bei reduzierter Bewegung, Sparmodus oder kleinen Gerätespeichern reduziert | `public/design-system.css`, `public/studio.js` |
-| Skeleton-Loader | Kartenförmige Platzhalter beim ersten Laden; Inhalt ohne wiederholtes Aufblinken nachladen | `public/index.html`, `public/design-system.css` |
-| Glow und Neon-Akzente | Gemeinsame Tokens für Karten, Schaltflächen, Navigation, Chat, Spiele, Formulare und Dialoge | `public/design-system.css` |
-| Animierte Währung | Zählanimation, sichtbare Änderung und dezente Münzbewegung; Gesamtpreis beim Chat-Senden; Buchungsübersicht | `public/studio.js`, `public/features.js`, `server.mjs` |
-| Achievements und Badges | Sieben Abzeichen; pro Konto gespeichert, nicht mehrfach freigeschaltet; im Profil sichtbar | `studio.mjs`, `public/studio.js` |
-| Globale Ranglisten | Serverergebnisse, freiwillige Teilnahme, gemeinsame Plätze bei Gleichstand; Blockierungen und Sperren berücksichtigt | `studio.mjs` |
-| Highscores teilen | Themenbezogene PNG-Karte aus echten Ergebnissen; Teilen, Kopieren, Herunterladen und Linkkopie | `public/studio.js` |
-| Interaktives Onboarding | Farbwahl, Tagespunkte, kurze Frage zu Grenzen und Erklärung der Chat-Zustimmung; Fortschritt pro Konto | `public/studio.js`, `studio.mjs` |
-| Mehrsprachigkeit | Deutsch, Englisch, Russisch und Ukrainisch; Sprachwahl ohne Neuladen; fremde Beiträge und Nachrichten bleiben unverändert | `public/i18n.js`, `public/studio-translations.js`, `activity.mjs` |
-| PWA-Verbesserungen | Mobile Navigation, Installationshilfe, Startmenü-Kurzbefehle, statischer Cache, Updatehinweis und gestaltete Offline-Seite | `public/sw.js`, `public/pwa.js`, `public/manifest.webmanifest`, `public/offline.html` |
-| Medienkomprimierung | WebP-Fotos mit Größenlimit, Metadatenentfernung; Video- und Audiooptimierung mit FFmpeg; optimierte Hintergrundbilder und Reset-Medien | `media-optimize.mjs`, `public/media-client.js` |
-| Lazy Loading | Bilder laden bei Bedarf; Videoquellen erst nahe dem sichtbaren Bereich; kein privates Medien-Prefetching | `public/features.js`, `public/media-client.js` |
-| Automatisierte Tests | API, Rechte, Geldfluss, Medien, Spiele, Moderation und Übernahme alter Daten; zusätzlich Browser-Suite und GitHub-Workflow | Testdateien, `scripts/browser-qa.mjs`, `.github/workflows/test.yml` |
-| Feedback-System | Gespeicherte Rückmeldungen mit Typ und Status; Adminverwaltung; Tageslimit und Erkennung unmittelbarer Wiederholungen | `studio.mjs`, `public/studio.js` |
-| Easter Eggs | 24 Entdeckungen in acht serverseitig gespeicherten Kapiteln; einmalige Kapitelbelohnung; Bild- und Logointeraktionen | `activity.mjs`, `public/activity-ui.js`, `public/discovery-effects.js` |
-
-## Vier Farbwelten
-
-**Nachtblüte:** nahezu schwarzer violetter Hintergrund, Violett und Pink, zurückhaltende Lichtkanten, Mondlandschaft mit violetten Blüten. Die Blume aus der bestehenden Feindschaft-Identität bleibt Teil des Einstiegs.
-
-**Pride:** dunkler warmer Grund, pinke Akzente, gezielte Farbverläufe und buntes Konfetti bei Erfolgen. Die Bildwelt zeigt einen warmen Sonnenuntergang mit Regenbogenlicht. Fließtext liegt auf ruhigen, gut lesbaren Flächen.
-
-**Waldgrün:** dunkle grüne Flächen, Smaragd und sanfte helle Akzente. Die Bildwelt zeigt Wald, Wasser und ein warm beleuchtetes Haus. Scanlines erscheinen bei besonderen Reaktionen statt dauerhaft über der gesamten Oberfläche.
-
-**Eisblau:** dunkles Mitternachtsblau, Cyan, eisige Highlights und transparente Flächen. Die Berg- und Seenlandschaft ist bewusst ruhig. Kreisförmige Klickimpulse ergänzen den reduzierten Look.
-
-Alle vier Varianten verwenden dieselben Bedienabläufe. Es gibt auf Smartphones eine feste untere Navigation für Feed, Spiele, Erstellen, Nachrichten und Profil; auf großen Bildschirmen eine seitliche Navigation. Der Chat nutzt auf kleinen Bildschirmen die ganze Höhe und berücksichtigt Änderungen der sichtbaren Höhe beim Öffnen der Bildschirmtastatur. Seine Sendegebühr zeigt Text, Foto oder beides entsprechend an.
-
-Die Illustrationen sind eigenständige Bilddateien; sie sind nicht als flache Screenshots anstelle von Bedienoberflächen eingesetzt. Formen, Texte, Karten, Dialoge, Schachbrett und Navigation werden tatsächlich vom Browser aufgebaut.
-
-## Präzisierte Voraussetzungen für Auszeichnungen
-
-Wo die Vorlage keinen konkreten Zahlenwert nennt, ist eine klare Regel ergänzt:
-
-| Abzeichen | Regel |
+| Bereich | Verhalten |
 |---|---|
-| Frisch verfeindet | Ersten eigenen Beitrag veröffentlichen |
-| Der erste Treffer | Mindestens ein positiver Like auf einen eigenen Kommentar von einem anderen echten Konto |
-| Charmante Katastrophe | 100 gegenwärtig gespeicherte positive Reaktionen von anderen echten Konten erhalten |
-| Unaufhaltsam | Zehn serverseitig abgeschlossene Spiele gewinnen |
-| Spielverderber | 25 serverseitig abgeschlossene Spiele gewinnen |
-| Dino-Dominator | In einem abgeschlossenen Dino-Duell mindestens 1.000 Meter erreichen |
-| Legende der Feindschaft | Die sechs übrigen Abzeichen freischalten |
+| Feed | Sämtliche Beiträge einschließlich der neuesten verschwinden. Kommentare, Antworten, zugehörige Reaktionen, Lesezeichen und Medien werden aus den öffentlichen Ansichten entfernt. |
+| Einzelchats | Texte und Chatfotos verschwinden in allen bestehenden Gesprächen. Das gilt auch für ungeöffnete und bereits angesehene Fotos. |
+| Kontakte und Spiele | Konten, Kontaktlisten, Anfragen, Sperren, Spielstände und bisherige Spielergebnisse bleiben erhalten. |
+| Lernarchiv und Extras | Alle Einträge und Dokumente bleiben erhalten. Ältere Einträge lassen sich in weiteren Seiten laden. |
+| Moderation | Offene Fälle und ihre Belege bleiben ausschließlich über die Moderation erreichbar, bis der jeweilige Fall entschieden ist. |
+| Kontodaten | Zugang, Profil, Einstellungen, Guthaben, Buchungen und freigeschaltete Auszeichnungen bleiben bestehen. Der Wert früherer Reaktionen geht beim Reset ins Guthaben über. |
 
-Eine erreichte Auszeichnung bleibt gespeichert. Die Auswahl enthält keine Belohnung für das wiederholte Angreifen bestimmter Personen. Ranglisten übernehmen keine vom Browser behaupteten Punktestände.
+Die bestehende App nennt den geschützten Bereich **Lernarchiv & Extras**. Diesen Bereich versteht V13 unter dem in der letzten Nachricht genannten Sternarchiv. Die normale Funktion „Gespeichert“ ist ein Lesezeichen für einen Feed-Beitrag. Sie erstellt keine separate Kopie des Beitrags.
 
-## Ergänzungen aus dem Schlussabschnitt
+Wenn die Kapazität erreicht ist, werden die bisherigen Inhalte zuerst serverseitig gesperrt und in einer Datenbanktransaktion entfernt. Danach läuft der Film für die verbundenen Geräte. Wer während des Films dazukommt, steigt an der aktuellen Stelle ein. Bereits abgeschlossene Filme werden beim nächsten Besuch nicht erneut gezeigt. Während eines echten Resets pausieren neue Feed-Beiträge, Nachrichten und Uploads.
 
-Das persönliche Dashboard und die Benachrichtigungszentrale sind umgesetzt. Reaktionen im Feed, Kommentarantworten, private Nachrichten und Spieleinladungen führen zum jeweils passenden Inhalt. Neue Nachrichten werden beim tatsächlichen Abrufen des geöffneten Chats als gelesen markiert. Verborgene Tabs laden den Chat nicht als vermeintlich gelesen nach.
+Anschließend steht im leeren Feed **„Der Feed wurde zurückgesetzt.“** In jedem geleerten Gespräch steht **„Der Chat wurde zurückgesetzt.“** Die Hinweise verschwinden, sobald dort wieder etwas veröffentlicht oder geschrieben wird. Sie sind keine Beiträge, haben keine Reaktionen und kosten keine Punkte.
 
-Die Darstellung nutzt wiederverwendbare Komponenten: Schaltflächen, Dialoge, Formulare, Karten, Abzeichen, Ranglistenzeilen und Theme-Variablen. Für optionale Töne und Vibration gibt es getrennte Schalter; beide starten ausgeschaltet.
+Chatfotos haben keine automatische Löschfrist mehr. Die empfangende Person kann jedes Foto weiterhin einmal für 20 Sekunden öffnen. Anzeigedauer und Speicherdauer sind getrennt. Ausdrückliche Lösch- und Moderationsaktionen bleiben möglich. Löst ein kostenpflichtiger Foto-Upload sofort die Bereinigung aus, erhält der Absender die Punkte dafür zurück.
 
-## Bewusst zurückgestellt
+## Moderation
 
-Der öffentliche Live-Aktivitäts-Ticker, vollständige Offline-Chats oder Offline-Multiplayer sowie das Starten von TikTok-/Instagram-Marketing bleiben entsprechend der Auswahl zurückgestellt. Die bereits vorhandenen freiwilligen Push-Funktionen bleiben erhalten; tatsächlicher Sperrbildschirm-Empfang kann hier nicht geprüft werden. Die früher verworfene Standortversion ist nicht enthalten.
+Das vorhandene Konto `lima` erhält beim Start wieder Moderationszugriff. In der mobilen Ansicht steht der Zugang oben beim Lernarchiv und im Profil. Auf großen Bildschirmen steht er auch in der Seitenleiste.
 
-Die zusätzlichen Spiele und Funktionen aus manchen Bildbeschriftungen sind keine neuen Zusagen: Es gibt weiterhin Dino-Duell, Schach, Tic-Tac-Toe mit 3 × 3 Feldern, Vier gewinnt und Zahlenduell. Die separat besprochene 5 × 5-Variante ist im verbindlichen Abschnitt nicht als neues umzuset­zendes Spiel spezifiziert. Ihre Regeln wurden deshalb nicht stillschweigend durch eine frei erfundene Fassung ersetzt.
+Jede Meldung hält den zum Meldezeitpunkt relevanten Inhalt fest. Bei einem gemeldeten Profil gehören die öffentlichen Beiträge dieses Kontos und das gemeinsame Gespräch mit der meldenden Person bis zum Meldezeitpunkt dazu. Weitere private Chats und später eingehende Nachrichten kommen nicht hinzu. Bei einer einzelnen Nachricht bleibt der Fall auf diese Nachricht begrenzt.
 
-## Grenzen der Prüfung
+Die ältesten offenen Fälle stehen zuerst. Es gibt keine automatische Frist. Aus der Liste führt **Ansehen und bearbeiten** zum Beleg und zur Entscheidung. Die Moderation kann eine Meldung ohne Maßnahme abschließen, warnen, einen konkreten Inhalt entfernen oder eine Sperre verhängen. Nach der Entscheidung endet der Zugriff über diesen Fall. Benötigen weitere offene Fälle die gleiche entfernte Datei, bleibt sie bis zur letzten Entscheidung geschützt. Danach löscht die App die entfernte Datei. Fehlgeschlagene Dateilöschungen werden erneut versucht.
 
-Die Implementierung ist als vollständiges Quellcodepaket vorhanden. Die Server- und Fachlogik wurde tatsächlich ausgeführt. Browser, reale Endgeräte, deine Live-Datenbank und das Deployment auf Render stehen in dieser Umgebung nicht zur Verfügung. Daher wird weder Fehlerfreiheit auf allen Geräten noch das Erreichen der Core-Web-Vitals-Ziele behauptet. Die vorgesehenen Messungen und der Abnahmetest stehen in `TESTBERICHT.md`.
+Bei der Aktualisierung übernimmt der Server noch verfügbare Belege aus der früheren Datenhaltung. Was eine frühere Version bereits physisch gelöscht hat, kann die Aktualisierung nicht nachträglich wiederherstellen.
+
+## Feed, Chat und Spiele
+
+| Funktion | Bedienung |
+|---|---|
+| Kategorien | Textbeiträge, Kommentare, Musik und Archivdokumente benötigen keine Kategorie. Bei Fotos und Videos im Feed ist sie Pflicht. Der Server kontrolliert die Eingabe zusätzlich. |
+| Feed-Filter | „Thema wählen“ enthält die vollständige Kategorienliste sowie Musik und Clips. „Für dich“ hebt den Filter auf. |
+| Tagespunkte | Das Guthabensymbol öffnet zuerst „Belohnungen abholen · 300“ und darunter den Verlauf. Die Abholung ist einmal pro Kalendertag in der Zeitzone Berlin möglich. |
+| Nachrichten | Eine kompakte Foto-Schaltfläche lässt Platz zum Schreiben. Über die drei Punkte an einer Nachricht erreichst du die jeweils verfügbaren Aktionen. Die Preiszeile lässt sich aufklappen. |
+| Chatspiele | Mit „Spiele öffnen“ und „Spiele schließen“ wechselst du zwischen Gespräch und Spielansicht. Beim Einklappen bleiben Stellung und Zugrecht gespeichert. Ein laufendes Echtzeitduell läuft weiter. |
+| Spielgrafiken | Die fünf Spielmotive sind direkt in der App gezeichnet. Die Spielfiguren benötigen keine speziellen Schriftarten. |
+| Erfolge teilen | Unter „Auszeichnungen“ lässt sich ein tatsächlich erreichtes Abzeichen einzeln teilen. Die Spieleansicht bietet zusätzlich eine Rekordkarte. Je nach Gerät stehen Systemfreigabe, PNG-Download, Kopieren und Link zur Verfügung. |
+
+Die bisherigen Preise im Chat bleiben erhalten. Eine Textnachricht kostet 5 Punkte, ein Foto 20, beides zusammen 25. Lesen und Öffnen sind kostenlos. Einladungen zu einem Spiel und deren Annahme kosten je 5 Punkte. Spielzüge sind kostenlos.
+
+## Gestaltung
+
+Nach der Anmeldung beginnt die Seite direkt mit dem Feed. Das große Werbemotiv, der Lauftext und die leuchtenden Karten entfallen. Der kleinere Schriftzug, klare Trennlinien und durchgehend helle Schrift in den Nachrichten geben Text und Fotos mehr Raum. Die vier Farbwelten können weiterhin im Profil gewählt werden.
+
+| Farbwelt | Hintergrund | Akzent | Eigene Nachrichten |
+|---|---|---|---|
+| Nachtblüte | `#201e26` | `#e8b5ce` | `#49364d` |
+| Pride | `#291e29` | `#ffb8a5` | `#58384e` |
+| Waldgrün | `#17231f` | `#a3d8b4` | `#31503e` |
+| Eisblau | `#18212b` | `#add3ee` | `#304b64` |
+
+Die übrigen Funktionen der Word-Auswahl bleiben im Projekt. Dazu gehören die Einführung, der persönliche Überblick, die sieben Auszeichnungen, freiwillige Ranglisten, Feedback, Benachrichtigungen, Sprachwahl, reduzierte Bewegung, optionale Töne und Vibration, Medienoptimierung und die installierbare Web-App mit einer Offline-Seite. Feed, Chat und gemeinsame Spiele brauchen eine Verbindung zum Server.
+
+## Zuordnung im Quellcode
+
+| Aufgabe | Dateien |
+|---|---|
+| Speicher und Reset | `server.mjs`, `reset-service.mjs`, `public/reset-live.js`, `public/reset-animation.js` |
+| Meldungen | `moderation.mjs`, `message-delete.mjs`, `server.mjs` |
+| Archiv und Kategorien | `extras.mjs`, `media-optimize.mjs`, `public/app.js`, `public/features.js` |
+| Spiele, Auszeichnungen und Freigaben | `public/studio.js`, `studio.mjs`, `games.mjs`, `chess.mjs`, `dino.mjs` |
+| Darstellung und Navigation | `public/design-system.css`, `public/index.html`, `public/studio.js` |

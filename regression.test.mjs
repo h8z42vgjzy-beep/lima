@@ -45,12 +45,13 @@ test('Missing photo bytes never debit either wallet and invalid image payloads a
  const p=await h.alice.upload();assert.equal(p.status,201);const file=h.one('SELECT file_name FROM media WHERE id=?',p.data.mediaId);unlinkSync(path.join(h.dir,'media',file.file_name));
  const before=await h.bob.balance();assert.equal((await h.bob.call('unlock',{media:p.data.mediaId,expectedPrice:50})).status,410);assert.equal(await h.bob.balance(),before);assert.equal(await h.alice.balance(),950);
 });
-test('Chat photo consent, send fee, free one-time viewing, 20-second server deadline and 28-day retention',async t=>{
+test('Chat photo consent, send fee, free one-time viewing, 20-second server deadline and no age-based deletion',async t=>{
  const h=await app(t),{alice,bob,eve}=h,request=await h.chat(alice,bob),token=randomUUID();
  assert.equal((await eve.upload('upload-chat',{request})).status,403);
  const photo=await alice.upload('upload-chat',{request,sendToken:token});assert.equal(photo.status,201,JSON.stringify(photo.data));assert.equal(await alice.balance(),780);
  assert.equal((await alice.upload('upload-chat',{request,sendToken:token})).status,200);assert.equal(await alice.balance(),780);
  const id=photo.data.mediaId;assert.equal((await bob.raw('/media/'+id)).status,410);
+ h.run('UPDATE media SET created=0 WHERE id=?',id);
  const opened=await bob.call('chat-photo-open',{media:id});assert.equal(opened.status,200);assert.ok(opened.data.expires-opened.data.serverNow<=20000&&opened.data.expires-opened.data.serverNow>=19900);assert.equal(await bob.balance(),1000);
  assert.equal((await bob.raw(opened.data.url)).status,200);assert.equal((await bob.call('chat-photo-open',{media:id})).status,410);
  h.run('UPDATE photo_views SET expires=? WHERE media_id=?',Date.now()-1,id);assert.equal((await bob.raw(opened.data.url)).status,410);
@@ -78,7 +79,10 @@ test('Reported deleted text is reviewable only by moderators inside its report',
  assert.equal((await bob.call('messages?request='+r)).data.messages.length,0);
  assert.equal((await eve.call('admin/report?id='+reported.data.id)).status,403);
  const reviewed=(await admin.call('admin/report?id='+reported.data.id)).data;assert.equal(reviewed.conversation[0].body,'Evidence retained for moderation.');
- h.run('UPDATE message_deletion_evidence SET expires=0');assert.equal((await admin.call('admin/report?id='+reported.data.id)).data.conversation[0].body,'');
+ h.run('UPDATE reports SET created=0');assert.equal((await admin.call('admin/report?id='+reported.data.id)).data.conversation[0].body,'Evidence retained for moderation.');
+ assert.equal((await admin.call('admin/action',{report:reported.data.id,action:'keep'})).status,200);
+ assert.equal((await admin.call('admin/report?id='+reported.data.id)).status,404);
+ assert.equal(h.one('SELECT COUNT(*) AS n FROM case_evidence').n,0);
 });
 test('Reported photo access is scoped to the reported conversation, including block revocation',async t=>{
  const h=await app(t),{alice,bob,eve,admin}=h,r=await h.chat(alice,bob),other=await h.chat(alice,eve);
@@ -103,4 +107,114 @@ test('Live Dino synchronizes two authorised streams, ignores client physics and 
  const state=await a.next(s=>s.players.every(p=>p.seq===1&&p.y>0));assert.ok(state.players.every(p=>p.y<150));assert.equal((await alice.call('dino-jump',{game:game.id,seq:1})).data.repeated,true);
  await bob.call('block',{target:alice.id});assert.equal((await a.next(s=>s.phase==='cancelled')).winner,null);assert.equal((await alice.call('studio/overview')).data.metrics.dinoBest,0);
  await a.close();await b.close();
+});
+
+test('Two open cases protect the same deleted photo until the last decision',async t=>{
+ const h=await app(t),{alice,bob,eve,admin}=h;
+ const {id,mediaId}= (await alice.upload()).data;
+ const first=(await bob.call('report',{targetType:'post',target:id})).data.id;
+ const second=(await eve.call('report',{targetType:'media',target:mediaId})).data.id;
+ assert.equal((await alice.call('delete-post',{post:id})).status,200);
+ const link=report=>'/api/admin/media?report='+report+'&media='+mediaId;
+ assert.equal((await alice.raw('/media/'+mediaId)).status,410);
+ assert.equal((await bob.raw(link(first))).status,403);
+ assert.equal((await admin.raw(link(first))).status,200);
+ await admin.call('admin/action',{report:first,action:'delete'});
+ assert.equal((await admin.raw(link(first))).status,403);
+ assert.equal((await admin.raw(link(second))).status,200);
+ await admin.call('admin/action',{report:second,action:'keep'});
+ assert.equal((await admin.raw(link(second))).status,403);
+ assert.equal(h.one('SELECT purged FROM media WHERE id=?',mediaId).purged,1);
+});
+test('A user report cannot expand into new messages sent after submission',async t=>{
+ const h=await app(t),{alice,bob,admin}=h,r=await h.chat(alice,bob);
+ const send=body=>alice.call('message',{request:r,body,expectedCost:5,sendToken:randomUUID()});
+ await send('Vor der Meldung');
+ const id=(await bob.call('report',{targetType:'user',target:alice.id})).data.id;
+ await send('Nach der Meldung');
+ await alice.upload('upload-chat',{request:r});
+ const detail=(await admin.call('admin/report?id='+id)).data;
+ assert.deepEqual(detail.conversation.map(x=>x.body),['Vor der Meldung']);
+ assert.equal(detail.media.length,0);
+});
+test('Audio, text and comments need no category, images and video do',async t=>{
+ const h=await app(t),{alice}=h;
+ const text=await alice.call('post',{body:'Text ohne Kategorie'});
+ assert.equal(text.status,201);
+ assert.equal((await alice.call('comment',{post:text.data.id,body:'Antwort'})).status,201);
+ const audio=await alice.upload('upload-post',{category:'',expectedPrice:0},wave(0.1),'ton.wav');
+ assert.equal(audio.status,201);assert.equal(h.one('SELECT category FROM posts WHERE id=?',audio.data.id).category,'');
+ assert.equal((await alice.upload('upload-post',{category:''})).status,400);
+ const mp4=Buffer.alloc(36);mp4.write('ftyp',4);
+ const clip=await alice.upload('upload-post',{category:'',expectedPrice:0},mp4,'clip.mp4');
+ assert.equal(clip.status,400);assert.match(clip.data.error,/Kategorie/);
+});
+
+test('An upgrade restores Lima and captures still-present legacy deleted text without an expiry',async t=>{
+ const h=await app(t);
+ const request=await h.chat(h.alice,h.bob);
+ await h.alice.call('message',{request,body:'Text aus der alten Version',expectedCost:5,sendToken:randomUUID()});
+ const msg=h.one('SELECT id,body FROM messages WHERE request_id=?',request);
+ const id=Number(h.run("INSERT INTO reports(reporter,target_type,target_id,created) VALUES(?,'message',?,0)",h.bob.id,msg.id).lastInsertRowid);
+ h.run("UPDATE messages SET body='',deleted=1 WHERE id=?",msg.id);
+ h.run('INSERT INTO message_deletion_evidence VALUES(?,?,0)',msg.id,msg.body);
+ h.run("UPDATE users SET name='Alt'||id WHERE demo=0");
+ h.run("UPDATE users SET name='lima',is_admin=0 WHERE id=?",h.admin.id);
+ for(const table of ['case_files','case_evidence'])h.db.exec('DROP TABLE '+table);
+ const restored=await app(t,{seed:dir=>h.run('VACUUM INTO ?',path.join(dir,'feindschaft.sqlite'))});
+ const lima=restored.client();lima.cookie=h.admin.cookie;
+ const open=await lima.call('admin/reports');assert.equal(open.status,200);
+ assert.ok(open.data.reports.some(r=>r.id===id));
+ const view=await lima.call('admin/report?id='+id);
+ assert.equal(view.data.conversation[0].body,msg.body);
+ assert.equal(restored.one('SELECT count(*) AS n FROM message_deletion_evidence').n,0);
+ assert.equal((await lima.call('admin/action',{report:id,action:'warn'})).status,200);
+ assert.equal((await lima.call('admin/report?id='+id)).status,404);
+ assert.equal(restored.one('SELECT count(*) AS n FROM case_evidence').n,0);
+});
+
+test('An archive document remains available only inside its open case after its author deletes the entry',async t=>{
+ const h=await app(t),{alice,bob,admin}=h;
+ const p=await alice.upload('upload-extra',{space:'lernarchiv',category:'',title:'Mein Beispiel',body:'Text im Archiv'},Buffer.from('archiv'),'abc.txt');
+ assert.equal(p.status,201,JSON.stringify(p.data));
+ const r=await bob.call('report',{targetType:'post',target:p.data.id});
+ assert.equal(r.status,201);
+ const url='/api/admin/document?id='+r.data.id;
+ assert.equal((await alice.call('delete-post',{post:p.data.id})).status,200);
+ assert.equal((await bob.raw(url)).status,403);
+ assert.equal(await (await admin.raw(url)).text(),'archiv');
+ assert.equal((await admin.call('admin/action',{report:r.data.id,action:'keep'})).status,200);
+ assert.equal((await admin.raw(url)).status,404);
+});
+
+test('Lernarchiv can load beyond 100 without skipping older material while new entries arrive',async t=>{
+ const h=await app(t);
+ const insert=()=>Number(h.run("INSERT INTO posts(user_id,space,title,body,category,created) VALUES(?,'lernarchiv','Material','Eintrag','',1)",h.alice.id).lastInsertRowid);
+ const ids=Array.from({length:104},insert).reverse();
+ const first=await h.bob.call('extras?space=lernarchiv');
+ assert.equal(first.data.entries.length,100);
+ insert();
+ const rest=await h.bob.call('extras?space=lernarchiv&before='+first.data.next);
+ assert.equal(rest.data.next,null);
+ assert.deepEqual([...first.data.entries,...rest.data.entries].map(x=>x.id),ids);
+ assert.equal((await h.bob.call('extras?space=lernarchiv&before=wrong')).status,400);
+});
+
+test('An image that triggers a reset is refunded once in both feed and chat, even if retried',async t=>{
+ const h=await app(t),{alice,bob}=h;
+ const request=await h.chat(alice,bob);
+ for(const chat of [false,true]){
+   const {data:{mediaId}}=await alice.upload();
+   h.run('UPDATE media SET bytes=? WHERE id=?',1024**3-1,mediaId);
+   const balance=await alice.balance(),token=randomUUID();
+   const upload=()=>chat?alice.upload('upload-chat',{request,sendToken:token}):alice.upload('upload-post',{uploadToken:token});
+   const result=await upload();assert.equal(result.status,201);assert.equal(result.data.reset,true);
+   assert.equal(result.data.charged,0);assert.equal(await alice.balance(),balance);
+   h.run('UPDATE reset_events SET ends=0');
+   const repeat=await upload();assert.equal(repeat.status,200);assert.equal(repeat.data.reset,true);
+   assert.equal(await alice.balance(),balance);
+   assert.equal(h.one("SELECT count(*) AS n FROM posts WHERE space='feed'").n,0);
+   assert.equal(h.one('SELECT count(*) AS n FROM messages').n,0);
+ }
+ assert.equal(h.one("SELECT count(*) AS n FROM wallet_entries WHERE operation LIKE 'reset-upload:%'").n,2);
 });

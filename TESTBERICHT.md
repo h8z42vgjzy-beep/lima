@@ -1,59 +1,40 @@
-# Prüfung von Feindschaft V12
+# Prüfbericht für Feindschaft V13
 
-Stand: 29. Oktober 2026. Lokale Laufzeit: Node.js 24.22.1. Alle Daten in automatisierten Tests stammen aus eigens angelegten Testkonten und werden nach dem Test entfernt.
+Die Prüfungen liefen lokal mit Testkonten und eigenen temporären SQLite-Datenbanken. Die produktive Website wurde weder geändert noch zurückgesetzt.
 
-## Tatsächlich ausgeführt
+## Automatisierte Tests
 
-Zusätzliche V12-Prüfungen: Text ohne Kategorie, Pflichtkategorie für Foto-Uploads, normale und flache Bildpfade mit Byte-Vergleich, Rekordkarten-Fallback bei fehlendem Hintergrund, erreichbare Moderations-/Archiv-Verknüpfungen, auf- und zuklappbare Spielansicht sowie Reset bei 100 % statt 85 % mit Schutz der neuesten 100 Feed-Beiträge. Die UI-Logik wird isoliert geprüft; dies ist keine visuelle Browser-Abnahme.
+`npm run check` hat 54 JavaScript-Module syntaktisch geprüft und die vorgesehenen Grafiken gefunden. `npm test` hat 95 Tests ausgeführt. Alle 95 waren erfolgreich, keiner wurde übersprungen.
 
-Die Syntaxprüfung umfasst die JavaScript-Dateien des Pakets. Die vollständige Testsuite besteht aus **88 bestandenen Tests**, ohne übersprungene oder fehlgeschlagene Tests.
+| Fall | Ergebnis |
+|---|---|
+| 99,9 Prozent des Testlimits | Vorhandene Beiträge und Dateien blieben erhalten. |
+| Volle Kapazität | Null Feed-Beiträge und null Chatnachrichten. Auch die letzten 100 Beiträge und die normalen Chatfotos waren weg. |
+| Erhalt der geschützten Daten | Kontakte und unveränderte Schachstellung vorhanden. Das Dokument im Lernarchiv stimmte bytegenau mit der ursprünglichen Datei überein. |
+| Neue Einträge nach dem Reset | Die App verwendet für neue Beiträge, Nachrichten und Kommentare keine durch den Reset freigewordenen IDs. Eine alte Meldung trifft so keinen neuen Beitrag. |
+| Geschützte Inhalte allein füllen den Speicher | Kein weiterer Reset ohne löschbare Inhalte. Neue Uploads und Beiträge werden abgewiesen. |
+| Foto als letzter Upload | Die Kosten im Chat und im Feed wurden genau einmal ausgeglichen. Ein erneuter Versuch mit derselben Kennung verursachte keine weitere Buchung. |
+| Übernahme älterer Meldungen | Eine zweite Serverinstanz öffnete eine vorbereitete Datenbank mit einer alten Meldung und noch vorhandenem Beleg. Limas Zugriff wurde wiederhergestellt. Nach einer Warnung war der Fall geschlossen. |
+| Zwei offene Fälle für dieselbe Datei | Nur die Moderation konnte die entfernte Datei über die jeweiligen Fälle öffnen. Nach dem ersten Abschluss war der zweite Fall weiter lesbar. Nach dem letzten Abschluss wurde die entfernte Datei gelöscht. |
+| Profilmeldung | Ein anderer Chat und später gesendete Nachrichten tauchten im Fall nicht auf. |
+| Kategorien | Texte, Kommentare und Audio ohne Kategorie wurden angenommen. Bilder und Videos ohne Kategorie wurden abgewiesen. Ein als Audiodatei umbenanntes Video wurde erkannt. |
+| Großes Lernarchiv | 104 Einträge ließen sich in der richtigen Reihenfolge laden, auch wenn zwischen beiden Seiten ein weiterer Eintrag erschien. |
+| Teilen | Rekord und freigeschaltetes Abzeichen lieferten PNG-Daten. Gesperrte Erfolge blieben gesperrt. Eine fehlende Hintergrundgrafik verhinderte die Ausgabe nicht. |
 
-Geprüft sind insbesondere:
+Weitere Tests prüfen unter anderem Anmeldung, Sichtbarkeit, Rollen, Spielregeln, Preise, Buchungen, Ranglisten, Medien, Auszeichnungen, Web-App-Cache und Benachrichtigungen.
 
-- Registrierung, Anmeldung, Sitzung, Sprach- und Farbwahl, Abmeldung und private Profilangaben.
-- Chat-Annahme, wiederholte Anfragen ohne erneute Abbuchung, Blockieren und Entblockieren mit erhaltenem Verlauf.
-- Explizite Preise, unveränderte Guthaben beim Lesen, wiederholte Sendeversuche, keine doppelten Abbuchungen und die 50-Prozent-Beteiligung an Fotos.
-- Pflichtkategorien, Rechte für Kategorienänderungen, Verfügbarkeit von Bilddateien vor einer Abbuchung und unveränderte Preise bereits veröffentlichter Fotos.
-- Getrennte Foto-Zeitfenster, serverseitige 20-Sekunden-Grenzen, unbefristete Feed-Aufbewahrung und separate 28-Tage-Fristen für Chat-Fotos.
-- Nachrichten nur für das eigene Konto oder durch die sendende Person für beide löschen; bereits gemeldete Texte nur für berechtigte Moderation aufbewahren.
-- Musikoptimierung und exakte Byte-Bereiche für unterbrechungsfreie Wiedergabe und Springen in der Datei.
-- Schachregeln, Ausgangsstellung, Zugrechte, Rochade, en passant, Umwandlung, Schachmatt und Patt.
-- Zwei echte Dino-Ereignisverbindungen mit gemeinsamem Start, serverseitiger Bewegung, wiederholten Sprüngen und sofortigem Abbruch bei einer Blockierung.
-- Moderationszugriff nur auf den gemeldeten Inhalt beziehungsweise den betreffenden Chat; keine Einsicht durch normale fremde Konten.
-- Speicher-Reset, Schutz dauerhafter Medien und gemeldeter Belege, synchroner Ablauf und kein nachträgliches Abspielen alter Ereignisse.
-- Auszeichnungen, echte Spielstatistik, freiwillige Ranglisten, Gleichstände und das Ausblenden blockierter oder gesperrter Konten.
-- Feedbackvalidierung, Kontoabgrenzung, doppelte Übermittlung und Adminverwaltung.
-- Übernahme einer tatsächlich angelegten alten Datenbank mit den Konto-IDs 6 und 13, bestehender Sitzung, Guthaben, wartender Anfrage und Nachrichtenverlauf.
-- Tatsächliche WebP-, MP3- und MP4-Verarbeitung; Metadatenentfernung und Video-Längenprüfung auf dem Server.
-- Vollständige neue Übersetzungseinträge für Englisch, Russisch und Ukrainisch; Schutz von benutzergeschriebenen Texten.
-- Auslieferung neuer Dateien mit passenden Dateitypen, Content Security Policy, ETags und Textkompression.
+## Browserprüfung
 
-Die ursprünglich vorhandene Testsuite enthielt noch Annahmen aus früheren Versionen, etwa kostenlose Chat-Anfragen und den alten Kategoriepreis. Diese Tests wurden an die tatsächlich eingeführten V10-Regeln angepasst. Neue Tests prüfen weiterhin die Abbuchungen und die Rechte; die Anforderungen wurden nicht auf kostenloses Verhalten zurückgesetzt.
+In WebKitGTK lief die Anwendung mit erfundenen Konten und Inhalten. Geprüft wurden Ansichten von 320, 375, 390 und 1260 CSS-Pixeln Breite. Die Dokumentbreite überschritt die sichtbare Breite in diesen Ansichten nicht.
 
-## Nicht hier ausgeführt
+- Bei 375 × 667 Pixeln erschienen die Belohnung über dem Verlauf, alle fünf Spielmotive, ein gezeichnetes Schachbrett und die Vorschau der Rekord- und Erfolgskarten. Das Texteingabefeld war 234 Pixel breit.
+- Bei auf 332 Pixel verkleinerter Fensterhöhe blieb die Eingabe sichtbar. Das bildet den Platzbedarf einer Tastatur näherungsweise nach.
+- Das Öffnen und Schließen des Spielbereichs brachte das Texteingabefeld zurück. Die Ansicht der Moderation und ein einzelner Fall ließen sich öffnen.
+- Über „Ältere Einträge laden“ wurden in der Browserprobe alle 102 Einträge der separaten Testdatenbank angezeigt.
+- Ein Upload erreichte die simulierte Kapazitätsgrenze. Der Server sendete das Ereignis an den Browser und der Film startete. Bei fünf Messpunkten zwischen rund 5 und 122 Sekunden meldete der Videoplayer laufende Wiedergabe. Der Dialog schloss am Ende selbstständig. Danach zeigten die leeren Ansichten „Der Feed wurde zurückgesetzt.“ und „Der Chat wurde zurückgesetzt.“
 
-Der Download der Chromium-/WebKit-Browser wurde durch die Netzwerkregeln dieser Umgebung mit HTTP 403 gesperrt. Damit konnten weder Screenshots der laufenden Oberfläche noch tatsächliche Browsermessungen erzeugt werden. Die bereitgestellte Browser-Suite ist ausführbar, aber hier **nicht als bestanden** ausgewiesen. Sie prüft vier Themes in 320, 390, 768 und 1440 Pixel Breite, Navigation, Chat, Nachrichtenlöschung, Onboarding, Sprachwechsel, Feedback, Rekordkarten und den Offline-Fallback.
+## Grenzen der Prüfung
 
-Der GitHub-Workflow startet diese Prüfungen erst, wenn die Dateien einschließlich `.github/workflows/test.yml` in dein Repository übernommen wurden. Ein erfolgreicher lokaler Test ersetzt keinen erfolgreichen GitHub-Lauf.
+Die Testumgebung nutzte Node.js 24.24.0, das vorhandene Sharp 0.35.6 und das systemweite FFmpeg. Die Installationsdatei des Projekts nennt Sharp 0.35.5 und `ffmpeg-static`. Die Tests liefen mit bereitgestellten Abhängigkeiten. Der optionale Push-Versand wurde ohne echte Geräte geprüft. Die komplette Playwright-Matrix aus Chromium und WebKit ist hier mangels passender Browserdateien nicht gelaufen.
 
-Die echte Safari-App auf deinem Mac, iPhone-Tastatur, Home-Bildschirm-Installation, Apple-Push, schwache Mobilfunkverbindung und Render-Produktionsdaten wurden nicht geprüft. Auch eine externe Sicherheitsprüfung oder ein Lasttest mit vielen gleichzeitigen Konten ist nicht Bestandteil dieses Ergebnisses.
-
-## Performance
-
-Die vier neuen Bildwelten sind als WebP eingebunden und zusammen rund 0,76 MB groß. Bilder bekommen reservierte Darstellungsflächen; Videos werden erst nahe dem sichtbaren Bereich geladen. Private API-Antworten und Medien werden nicht im Service-Worker-Cache abgelegt. Große Medien werden mit Byte-Bereichsanfragen ausgeliefert.
-
-Für LCP unter 2,5 Sekunden, INP unter 200 Millisekunden und CLS unter 0,1 gibt es in dieser Umgebung keine belastbaren Browsermesswerte. Die Browser-Suite erfasst LCP, Layoutverschiebungen und die längste beobachtete Interaktionsdauer; diese letzte Kennzahl ist ein Diagnosewert und kein vollständiger INP-Perzentilwert. Die Werte hängen von Gerät, Verbindung, Inhalt und Render-Service ab.
-
-## Abnahme nach deinem Deployment
-
-1. Nach dem Update Moderation und Lernarchiv direkt im Feed und Profil öffnen; Guthaben → 300 abholen; Text ohne Kategorie posten; Chatspiel wiederholt schließen und öffnen; Rekordkarte speichern. `/api/design-status` muss `active: true` und `version: "feindschaft-12"` melden.
-2. Mit zwei Testkonten einen Chat anfragen, annehmen, schreiben, blockieren und entblockieren. Die wartende Anfrage muss auf der empfangenden Seite sichtbar sein.
-3. Eine empfangene Nachricht nur für sich löschen; eine eigene nur für sich und eine weitere für beide löschen. Das jeweils andere Konto kontrollieren. Eine Meldung vor dem Löschen anlegen und als Admin prüfen.
-4. Ein Foto in einer kostenpflichtigen Kategorie einstellen. Guthaben vorher und nachher sowie die 50-Prozent-Gutschrift kontrollieren. Ein 20-Sekunden-Foto jeweils mit getrennten Konten öffnen.
-5. Alle Themes und Sprachen umstellen; Feed, Chat, Spiele, Formular und Rekordkarte ansehen. In Safari auch den Wechsel zwischen Hoch- und Querformat sowie die Bildschirmtastatur prüfen.
-6. Eine Rückmeldung senden und als Admin auf „Geplant“ setzen. Der Status muss im ursprünglichen Konto sichtbar sein.
-7. Eine freiwillige Ranglistenteilnahme ein- und ausschalten. Ein abgeschlossenes Spiel kontrollieren. Eine laufende oder abgebrochene Dino-Partie darf keinen Rekord vergeben.
-8. Die installierte App aktualisieren, dann Flugmodus einschalten. Die Offline-Seite muss erscheinen; es dürfen keine vorgetäuschten erfolgreichen Sendungen oder Geldbuchungen entstehen.
-9. Push nur auf Wunsch aktivieren und die vorhandene Test-Mitteilung auf dem echten Gerät prüfen.
-
-Die neue Fassung ist erst auf deiner Website aktiv, wenn dein Deployment abgeschlossen ist. Dieses Paket hat den laufenden Dienst nicht verändert.
+Ein echtes iPhone, die native Bildschirmtastatur, das iOS-Teilen-Menü, die hörbare Tonwiedergabe und das Produktionssystem waren nicht Teil des Tests. Für einen Test mit echten Geräten sollte eine getrennte Instanz mit Testdaten verwendet werden. Ein absichtlich stark verkleinertes Speicherlimit kann auf der produktiven Instanz Daten löschen.

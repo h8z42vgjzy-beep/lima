@@ -7,10 +7,10 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 export const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAO0lEQVRIie3VwQkAMAwCwG7tku5kx2gfB/kHgvFOsydzLI5TV7jmnaJAqjIHiWBxWAwWi8VhMVjsVyxekHKV939FaegAAAAASUVORK5CYII=','base64');
 export function wave(seconds=1){const b=Buffer.alloc(44+Math.floor(44100*2*seconds));b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(44100,24);b.writeUInt32LE(88200,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);return b;}
-export async function app(t,{grant=1000,seed}={}){
+export async function app(t,{grant=1000,seed,cwd=import.meta.dirname}={}){
  const dir=mkdtempSync(path.join(tmpdir(),'feindschaft-v11-'));
  if(seed)seed(dir);
- const child=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,PORT:'0',F_DATA_DIR:dir,F_STORAGE_BYTES:String(1024**3),NODE_NO_WARNINGS:'1'},stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,['server.mjs'],{cwd,env:{...process.env,PORT:'0',F_DATA_DIR:dir,F_STORAGE_BYTES:String(1024**3),NODE_NO_WARNINGS:'1'},stdio:['ignore','pipe','pipe']});
  let errors='';child.stderr.on('data',x=>errors+=x);
  const port=await new Promise((resolve,reject)=>{child.stdout.on('data',x=>{const m=/0\.0\.0\.0:(\d+)/.exec(String(x));if(m)resolve(m[1]);});child.once('error',reject);child.once('exit',()=>reject(Error(errors)));});
  const base='http://127.0.0.1:'+port,db=new DatabaseSync(path.join(dir,'feindschaft.sqlite'));

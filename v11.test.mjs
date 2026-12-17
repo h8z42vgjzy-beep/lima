@@ -13,7 +13,7 @@ import {achievementCatalog} from './studio.mjs';
 const read=name=>readFileSync(new URL('public/'+name,import.meta.url),'utf8');
 
 test('Release starts with all selected features and no location routes',async t=>{
- const h=await app(t),status=await h.anon.call('design-status');assert.equal(status.status,200);assert.equal(status.data.version,'feindschaft-12');assert.equal(status.data.location,false);
+ const h=await app(t),status=await h.anon.call('design-status');assert.equal(status.status,200);assert.equal(status.data.version,'feindschaft-13');assert.equal(status.data.location,false);
  assert.deepEqual(status.data.themes,['night','pride','forest','ice']);
  assert.equal((await h.anon.call('studio/overview')).status,401);
  assert.equal((await h.alice.call('nearby')).status,404);assert.equal((await h.alice.raw('/nearby-client.js')).status,404);
@@ -97,7 +97,7 @@ test('Wallet history includes daily grants, reaction values and expenses without
  const a=await alice.call('wallet'),b=await alice.call('wallet');assert.equal(a.data.balance,302);assert.equal(b.data.balance,302);assert.deepEqual(a.data.entries.map(e=>e.origin).sort(),['daily','reaction']);
  await bob.call('react',{kind:'post',target:p.data.id,value:-1});assert.equal((await alice.call('wallet')).data.balance,295);assert.equal((await alice.call('wallet')).data.entries.find(e=>e.origin==='reaction').amount,-5);
 });
-test('Feed text and photos have no age expiry; private chat retains its independent policy',async t=>{
+test('Feed text and images have no age expiry, including one-time and permanent images',async t=>{
  const h=await app(t),{alice}=h;const text=await alice.call('post',{body:'Ein Beitrag für vier Wochen.',category:'Alltag'});const p=h.one('SELECT * FROM posts WHERE id=?',text.data.id);assert.equal(p.expires,null);
  const once=await alice.upload('upload-post',{viewMode:'once'});assert.equal(once.status,201);const timed=h.one('SELECT * FROM posts WHERE id=?',once.data.id);assert.equal(timed.expires,null);
  const permanent=await alice.upload();assert.equal(h.one('SELECT expires FROM posts WHERE id=?',permanent.data.id).expires,null);
@@ -125,6 +125,7 @@ test('Server rejects video longer than three minutes and compresses valid video 
  await assert.rejects(()=>optimizeMedia({name:'clip.mp4',data:readFileSync(file)},'video'),e=>e[0]===400&&e[1].includes('3 Minuten'));
  execFileSync(bin,['-v','error','-f','lavfi','-i','testsrc2=s=320x180:r=15','-t','2','-c:v','libx264','-preset','ultrafast','-crf','5','-y',file]);
  const original=readFileSync(file),r=await optimizeMedia({name:'clip.mp4',data:original},'video');assert.equal(r.mime,'video/mp4');assert.ok(r.data.length<original.length);
+ await assert.rejects(()=>optimizeMedia({name:'umbenannt.m4a',data:original},'audio'),e=>e[0]===400&&e[1].includes('Kategorie'));
  }finally{rmSync(directory,{recursive:true,force:true});}
 });
 test('Every new interface dictionary entry is complete in English, Russian and Ukrainian',()=>{

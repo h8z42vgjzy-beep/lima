@@ -9,26 +9,31 @@ export const extraSpaces = [
   { id: 'faktencheck', name: 'Faktencheck', description: 'Behauptungen einordnen und Quellen im Text nennen.' },
 ];
 
-export function createExtrasService({ dataDir, one, all, run, transact, now, postAccess }) {
+export function createExtrasService({ dataDir, one, all, run, transact, now, postAccess, nextPostId }) {
   const directory = path.join(dataDir, 'documents');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   return {
-    list(user, space) {
+    list(user, space, before=null) {
+      if (before !== null && (!Number.isSafeInteger(Number(before)) || Number(before) < 1))
+        throw [400, 'Ungültiger Startpunkt im Archiv.'];
       if (space && !extraSpaces.some(s => s.id === space)) throw [400, 'Ungültiger Extras-Bereich.'];
       const entries = all(`SELECT p.*,u.name,u.color FROM posts p JOIN users u ON u.id=p.user_id
         WHERE p.space!='feed' AND p.deleted=0 AND (?='' OR p.space=?)
         AND u.id NOT IN(SELECT target FROM blocks WHERE user_id=?) AND u.id NOT IN(SELECT user_id FROM blocks WHERE target=?)
-        ORDER BY p.created DESC LIMIT 100`, space || '', space || '', user.id, user.id).map(p => ({
+        AND (? IS NULL OR p.id < ?)
+        ORDER BY p.id DESC LIMIT 101`, space || '', space || '', user.id, user.id, before, before).map(p => ({
         ...p, document: one('SELECT id,original_name,bytes FROM documents WHERE post_id=?', p.id) || null,
       }));
-      return { spaces: extraSpaces, entries };
+      const more = entries.length > 100;
+      if (more) entries.pop();
+      return { spaces: extraSpaces, entries, next:more ? entries.at(-1).id : null };
     },
     create(user, fields, file) {
       if (!extraSpaces.some(s => s.id === fields.space)) throw [400, 'Bitte wähle einen Extras-Bereich.'];
       const title = String(fields.title || '').trim(), text = String(fields.body || '').trim();
       if (title.length < 3 || title.length > 100 || text.length < 3 || text.length > 8000) throw [400, 'Titel: 3–100 Zeichen; Beschreibung: 3–8.000 Zeichen.'];
       const category = one('SELECT * FROM categories WHERE id=?', Number(fields.category));
-      if (!category) throw [400, 'Bitte wähle eine Kategorie.'];
+      if (fields.category && !category) throw [400, 'Diese Kategorie gibt es nicht.'];
       let name, mime;
       if (file) {
         if (fields.rights !== 'true') throw [400, 'Bitte bestätige die Rechte an der Datei.'];
@@ -42,7 +47,7 @@ export function createExtrasService({ dataDir, one, all, run, transact, now, pos
       }
       try {
         return transact(() => {
-          const id = Number(run('INSERT INTO posts(user_id,body,category,space,title,created) VALUES(?,?,?,?,?,?)', user.id, text, category.name, fields.space, title, now()).lastInsertRowid);
+          const id = Number(run('INSERT INTO posts(id,user_id,body,category,space,title,created) VALUES(?,?,?,?,?,?,?)', nextPostId(), user.id, text, category?.name||'', fields.space, title, now()).lastInsertRowid);
           if (file) {
             writeFileSync(path.join(directory, name), file.data, { mode: 0o600, flag: 'wx' });
             run('INSERT INTO documents(post_id,file_name,original_name,mime,bytes) VALUES(?,?,?,?,?)', id, name, path.basename(file.name).slice(0,150), mime, file.data.length);

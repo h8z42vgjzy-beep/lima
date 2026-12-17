@@ -36,6 +36,9 @@ export async function optimizeMedia(file,kind) {
     const duration=/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(probe);
     if(!duration)throw [400,'Die Mediendatei ist beschädigt oder hat keine lesbare Dauer.'];
     const seconds=+duration[1]*3600+(+duration[2])*60+(+duration[3]);
+    // Audio-only containers can also carry a cover image. Reject actual movie tracks.
+    if(kind==='audio'&&probe.split('\n').some(line=>/Stream #.*Video:/.test(line)&&!line.includes('(attached pic)')))
+      throw [400,'Diese Datei enthält ein Video. Bitte lade es als Video mit Kategorie hoch.'];
     if(kind==='video'&&seconds>180.05)throw [400,'Videos dürfen höchstens 3 Minuten lang sein.'];
     if(kind==='audio'&&seconds>3600)throw [400,'Musik darf höchstens eine Stunde lang sein.'];
     const ext=kind==='video'?'.mp4':'.mp3',output=path.join(temp,'output'+ext);

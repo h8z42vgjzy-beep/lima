@@ -1,3 +1,4 @@
+import { createModeration } from './moderation.mjs';
 import {createStudio} from './studio.mjs';
 import {optimizeMedia} from './media-optimize.mjs';
 import {brotliCompressSync,gzipSync} from 'node:zlib';
@@ -130,11 +131,11 @@ const studio=createStudio({db,one,all,run,transact,now,blocked,activity});
 const dino=createDinoService({one,run,now,chatAccess,onResult:g=>studio.recordGame(g),assertAvailable(g){
   for(const id of [g.creator,g.opponent]){const u=one('SELECT * FROM users WHERE id=?',id);if(!u)throw [403,'Konto nicht verfügbar.'];requireActive(u);chatAccess(u,g.request_id);}
 }});
-const extras=createExtrasService({dataDir,one,all,run,transact,now,postAccess});
+const extras=createExtrasService({dataDir,one,all,run,transact,now,postAccess,nextPostId:()=>resetService.nextId('posts')});
 const limits=new Map();
 let uploadInProgress=false;
 function rate(key,max,window=60000){const t=now();let arr=(limits.get(key)||[]).filter(x=>t-x<window);if(arr.length>=max)throw [429,'Kurz durchatmen. Bitte versuche es gleich noch einmal.'];arr.push(t);limits.set(key,arr);}
-setInterval(()=>{for(const [k,v] of limits)if(now()-v.at(-1)>3600000)limits.delete(k);run('DELETE FROM sessions WHERE expires<?',now());cleanupExpired();checkStorage();},300000).unref();
+setInterval(()=>{for(const [k,v] of limits)if(now()-v.at(-1)>3600000)limits.delete(k);run('DELETE FROM sessions WHERE expires<?',now());checkStorage();},300000).unref();
 function textField(b,k,min,max){const v=typeof b[k]==='string'?b[k].trim():'';if(v.length<min||v.length>max)throw [400,`${k==='body'?'Dein Text':'Deine Eingabe'} muss zwischen ${min} und ${max} Zeichen lang sein.`];return v;}
 function idField(b,k){const v=Number(b[k]);if(!Number.isSafeInteger(v)||v<1)throw [400,'Ungültige Auswahl.'];return v;}
 async function body(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>12000)throw [413,'Diese Eingabe ist zu lang.'];}try{return JSON.parse(s||'{}');}catch{throw [400,'Die Eingabe konnte nicht gelesen werden.'];}}
@@ -143,24 +144,32 @@ function parseMultipart(buf,contentType){const m=/boundary=([^;]+)/i.exec(conten
 function fileNameFor(file){return randomBytes(18).toString('hex')+path.extname(file.name).toLowerCase();}
 function isSuspended(u){return !!u.suspended_until&&u.suspended_until>now();}
 function requireActive(u){if(isSuspended(u))throw [403,'Dein Konto ist bis '+new Date(u.suspended_until).toLocaleString('de-DE')+' gesperrt.'];}
-function storageInfo(){const configured=Number(process.env.F_STORAGE_BYTES);try{const s=statfsSync(mediaDir),actual=Number(s.blocks)*Number(s.bsize);return {used:mediaBytes(),total:configured>0?Math.min(actual,configured):actual,available:Number(s.bavail)*Number(s.bsize)};}catch{return {used:mediaBytes(),total:configured>0?configured:10*1024**3,available:null};}}
-function mediaBytes(){return (one('SELECT COALESCE(SUM(bytes),0) AS n FROM media WHERE removed=0')?.n||0)+(one('SELECT COALESCE(SUM(bytes),0) AS n FROM documents')?.n||0);}
-function reserveStorage(bytes){
-  const s=storageInfo();
-  // The configured quota may be crossed only for this successful upload; the
-  // immediate cleanup then includes that new post among the newest 100.
-  // Real disk reserve is never crossed, and rejected uploads never delete data.
-  if(bytes>s.total||(s.used+bytes>s.total&&s.used+bytes-resetService.reclaimableBytes()>s.total)||(s.available!==null&&s.available<bytes+16*1024**2))throw [507,'Für diese Datei ist gerade nicht genug freier Speicher vorhanden. Es wurde nichts abgebucht.'];
+const messageDeletion=createMessageDeletion({db,one,run,transact,now,chatAccess,managed:true});
+const moderation=createModeration({db,one,all,run,transact,eraseFile:name=>unlinkSync(path.join(mediaDir,path.basename(name)))});
+function storageInfo(){
+  const limit=Number(process.env.F_STORAGE_BYTES);
+  const used=one('SELECT COALESCE(SUM(bytes),0) AS n FROM media WHERE purged=0').n+
+    one('SELECT COALESCE(SUM(bytes),0) AS n FROM documents').n;
+  try {
+    const fs=statfsSync(mediaDir),available=Number(fs.bavail)*Number(fs.bsize);
+    const usable=used+Math.max(0,available-16*1024**2);
+    return {used,total:limit>0?Math.min(limit,usable):usable,available};
+  }catch{return {used,total:limit>0?limit:10*1024**3,available:null};}
 }
-function removeMedia(m){try{unlinkSync(path.join(mediaDir,m.file_name));}catch(e){if(e.code!=='ENOENT')throw e;}run('UPDATE media SET removed=1 WHERE id=?',m.id);}
-function cleanupExpired(){const t=now();for(const m of all('SELECT * FROM media WHERE removed=0 AND expires<?',t))removeMedia(m);run('UPDATE posts SET deleted=1 WHERE deleted=0 AND expires IS NOT NULL AND expires<? AND id NOT IN(SELECT target_id FROM reports WHERE target_type=\'post\' AND status=\'open\')',t);}
-function reportAllowsMedia(r,m){if(r.target_type==='media')return r.target_id===m.id;if(r.target_type==='post')return r.target_id===m.post_id;if(r.target_type==='comment')return one('SELECT post_id FROM comments WHERE id=?',r.target_id)?.post_id===m.post_id;if(r.target_type==='message')return one('SELECT media_id FROM messages WHERE id=?',r.target_id)?.media_id===m.id;if(r.target_type==='user'&&m.request_id){const q=one('SELECT * FROM requests WHERE id=?',m.request_id);return q&&[q.sender,q.receiver].includes(r.reporter)&&[q.sender,q.receiver].includes(r.target_id);}return r.target_type==='user'&&!!m.post_id&&m.owner_id===r.target_id;}
-run("UPDATE posts SET expires=NULL WHERE space='feed' AND deleted=0");
-run("UPDATE media SET expires=8640000000000000 WHERE removed=0 AND post_id IN(SELECT id FROM posts WHERE space='feed' AND deleted=0)");
-const resetService=createResetService({all,one,run,transact,now,storageInfo,removeMedia,cleanupExpired,reportAllowsMedia});
-function checkStorage(){try{return resetService.check();}catch(e){console.error('Speicherbereinigung fehlgeschlagen:',e);return null;}}
-function saveMedia(owner,file,{postId=null,requestId=null,price=0,viewMode='legacy'}){const {kind,mime}=validateMedia(file);const name=fileNameFor(file);try{writeFileSync(path.join(mediaDir,name),file.data,{mode:0o600,flag:'wx'});const id=run('INSERT INTO media(owner_id,post_id,request_id,file_name,original_name,mime,kind,bytes,created,expires,open_price,view_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',owner.id,postId,requestId,name,file.name.slice(0,150),mime,kind,file.data.length,now(),postId?8640000000000000:now()+28*DAY,price,viewMode).lastInsertRowid;return Number(id);}catch(e){try{unlinkSync(path.join(mediaDir,name));}catch{}throw e;}}
-function mediaAccess(user,id){if(!user)throw [401,'Bitte melde dich zum Öffnen an.'];const m=one('SELECT * FROM media WHERE id=? AND removed=0',id);if(!m||m.expires<=now())throw [410,'Diese Datei ist nicht mehr verfügbar.'];if(blocked(user.id,m.owner_id))throw [404,'Diese Datei ist nicht verfügbar.'];if(m.request_id){chatAccess(user,m.request_id);if(now()>=m.created+28*DAY)throw [410,'Dieses Chat-Foto ist abgelaufen.'];}else if(m.post_id)postAccess(user.id,m.post_id);else throw [404,'Datei nicht gefunden.'];return m;}
+function reserveStorage(bytes){
+  resetService.assertWritable();
+  const s=storageInfo();
+  if(s.used>=s.total)checkStorage();
+  if(s.used>=s.total||bytes>s.total||(s.available!==null&&s.available<bytes+16*1024**2))
+    throw [507,'Für diese Datei ist gerade nicht genug freier Speicher vorhanden. Es wurde nichts abgebucht.'];
+}
+function removeMedia(m){run('UPDATE media SET removed=1 WHERE id=?',m.id);}
+run("UPDATE posts SET expires=NULL WHERE deleted=0 AND expires IS NOT NULL");
+run("UPDATE media SET expires=8640000000000000 WHERE removed=0 AND expires!=8640000000000000");
+const resetService=createResetService({db,all,one,run,transact,now,storageInfo,moderation,ledger});
+function checkStorage(lastUpload=null){try{return resetService.check(lastUpload);}catch(e){console.error('Speicherbereinigung fehlgeschlagen:',e);return null;}}
+function saveMedia(owner,file,{postId=null,requestId=null,price=0,viewMode='legacy'}){const {kind,mime}=validateMedia(file);const name=fileNameFor(file);try{writeFileSync(path.join(mediaDir,name),file.data,{mode:0o600,flag:'wx'});const id=run('INSERT INTO media(owner_id,post_id,request_id,file_name,original_name,mime,kind,bytes,created,expires,open_price,view_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',owner.id,postId,requestId,name,file.name.slice(0,150),mime,kind,file.data.length,now(),8640000000000000,price,viewMode).lastInsertRowid;return Number(id);}catch(e){try{unlinkSync(path.join(mediaDir,name));}catch{}throw e;}}
+function mediaAccess(user,id){if(!user)throw [401,'Bitte melde dich zum Öffnen an.'];const m=one('SELECT * FROM media WHERE id=? AND removed=0',id);if(!m||m.expires<=now())throw [410,'Diese Datei ist nicht mehr verfügbar.'];if(blocked(user.id,m.owner_id))throw [404,'Diese Datei ist nicht verfügbar.'];if(m.request_id){chatAccess(user,m.request_id);}else if(m.post_id)postAccess(user.id,m.post_id);else throw [404,'Datei nicht gefunden.'];return m;}
 function mediaContent(m){try{return readFileSync(path.join(mediaDir,m.file_name));}catch{throw [410,'Die Bilddatei ist nicht mehr vorhanden. Es wurde nichts abgebucht.'];}}
 function sendMedia(req,res,m,{directory=mediaDir,cache='private, no-store, max-age=0'}={}){const full=path.join(directory,m.file_name);let size;try{size=statSync(full).size;}catch{throw [410,'Diese Datei ist nicht mehr vorhanden.'];}const headers={'Content-Type':m.mime,'Cache-Control':cache,'Accept-Ranges':'bytes'};const range=req.headers.range;let start=0,end=size-1,status=200;if(range){const match=/^bytes=(\d*)-(\d*)$/.exec(range);if(!match||(!match[1]&&!match[2]))throw [416,'Ungültiger Dateibereich.'];if(!match[1])start=Math.max(0,size-Number(match[2]));else start=Number(match[1]);if(match[1]&&match[2])end=Math.min(size-1,Number(match[2]));if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=size)throw [416,'Ungültiger Dateibereich.'];headers['Content-Range']=`bytes ${start}-${end}/${size}`;status=206;}headers['Content-Length']=end-start+1;res.writeHead(status,headers);if(req.method==='HEAD')return res.end();const stream=createReadStream(full,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);}
 const staticFiles={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/night.css':['night.css','text/css; charset=utf-8'],'/favicon.svg':['favicon.svg','image/svg+xml']};
@@ -183,7 +192,7 @@ for(const name of ['offline.js','studio.js','media-client.js','design-system.css
 for(const name of ['night','pride','forest','ice'])staticFiles['/art/'+name+'.webp']=['art/'+name+'.webp','image/webp'];
 for(const name of ['night','pride','forest','ice','dino','chess','arcade'])staticFiles['/art/'+name+'.svg']=['art/'+name+'.svg','image/svg+xml'];
 // MESSAGE-DELETE-1
-const messageDeletion=createMessageDeletion({db,one,run,transact,now,chatAccess});
+checkStorage();
 staticFiles['/message-delete-client.js']=['message-delete-client.js','text/javascript; charset=utf-8'];
 staticFiles['/message-delete.css']=['message-delete.css','text/css; charset=utf-8'];
 const server=http.createServer(async(req,res)=>{
@@ -218,10 +227,10 @@ const server=http.createServer(async(req,res)=>{
     const route=url.pathname.slice(5);
     if(req.method==='GET'){
       if(route==='chat-repair-status')return send(200,{active:true,repair:'chat-repair-2',version:2});
-      if(route==='design-status')return send(200,{active:true,version:'feindschaft-12',schema:12,themes:['night','pride','forest','ice'],features:['achievements','leaderboards','feedback','onboarding','dashboard','message-delete','chat-repair','media-optimization'],location:false});
+      if(route==='design-status')return send(200,{active:true,version:'feindschaft-13',schema:13,themes:['night','pride','forest','ice'],features:['achievements','leaderboards','feedback','onboarding','dashboard','message-delete','chat-repair','media-optimization'],location:false});
       if(route==='message-delete-status')return send(200,{active:true,version:'message-delete-1'});
       if(route==='me')return send(200,{user:safeUser(user)});
-      if(route==='feed')return send(200,{posts:feedRows(user?.id||0),members:one('SELECT COUNT(*) AS n FROM users WHERE demo=0').n});
+      if(route==='feed')return send(200,{reset:resetService.latest(),posts:feedRows(user?.id||0),members:one('SELECT COUNT(*) AS n FROM users WHERE demo=0').n});
       if(route==='categories')return send(200,{categories:all('SELECT c.*,u.name AS creator_name FROM categories c LEFT JOIN users u ON u.id=c.creator ORDER BY c.name COLLATE NOCASE').map(c=>({...c,photo_price:photoPrice(c)}))});
       if(route==='event')return send(200,{event:null}); // Old clients must never replay a reset.
       if(route==='reset-stream')return resetService.stream(req,res,user);
@@ -231,11 +240,7 @@ const server=http.createServer(async(req,res)=>{
       if(route==='studio/profile')return send(200,studio.publicProfile(user,idField(Object.fromEntries(url.searchParams),'id')));
       if(route==='studio/admin-feedback')return send(200,studio.adminFeedback(user));
       if(route==='moderation/notices')return send(200,{notices:all('SELECT id,action,body,fine_percent,fine_amount,created,read_at FROM moderation_notices WHERE user_id=? ORDER BY id DESC LIMIT 100',user.id)});
-      if(route==='studio/preferences')return send(200,{preferences:studio.save(user,b)});
-    if(route==='studio/ack-achievements')return send(200,studio.acknowledge(user,b));
-    if(route==='studio/feedback'){rate('feedback:'+user.id,5);return send(201,studio.feedback(user,b));}
-    if(route==='studio/admin-feedback')return send(200,studio.adminFeedback(user,b));
-    if(route==='settings')return send(200,{settings:activity.settings(user.id),push:activity.config(),progress:activity.progress(user.id)});
+      if(route==='settings')return send(200,{settings:activity.settings(user.id),push:activity.config(),progress:activity.progress(user.id)});
       if(route==='notifications')return send(200,{notices:activity.list(user.id)});
       if(route==='wallet')return send(200,{...wallet(user.id),entries:all(`SELECT description,amount,created,origin FROM (
         SELECT description,amount_half/2.0 AS amount,created,'transaction' AS origin,id AS tie FROM wallet_entries WHERE user_id=?
@@ -247,25 +252,31 @@ const server=http.createServer(async(req,res)=>{
         requireActive(user);
         return dino.stream(user,idField(Object.fromEntries(url.searchParams),'game'),req,res,()=>!!one('SELECT 1 FROM sessions WHERE token=? AND expires>?',digest(cookie),now()));
       }
-      if(route==='extras')return send(200,extras.list(user,url.searchParams.get('space')));
+      if(route==='extras')return send(200,extras.list(user,url.searchParams.get('space'),url.searchParams.get('before')));
       if(route==='document'){const d=extras.download(user,idField(Object.fromEntries(url.searchParams),'id'));res.writeHead(200,{'Content-Type':d.mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(d.original_name)}`,'Cache-Control':'private, no-store','Content-Security-Policy':"default-src 'none'; sandbox"});return res.end(d.content);}
       if(route==='admin/reports'){
         if(!user.is_admin)throw [403,'Nur für die Moderation.'];
-        const reports=all(`SELECT r.*,a.name AS reporter_name FROM reports r JOIN users a ON a.id=r.reporter WHERE r.status='open' ORDER BY r.created DESC LIMIT 200`).map(r=>({...r,reportCount:one('SELECT COUNT(*) AS n FROM reports WHERE target_type=? AND target_id=?',r.target_type,r.target_id).n,blockCount:r.target_type==='user'?one('SELECT COUNT(*) AS n FROM blocks WHERE target=?',r.target_id).n:0}));
+        const reports=all(`SELECT r.*,a.name AS reporter_name FROM reports r JOIN users a ON a.id=r.reporter WHERE r.status='open' ORDER BY r.created ASC,r.id ASC`).map(r=>({...r,reportCount:one('SELECT COUNT(*) AS n FROM reports WHERE target_type=? AND target_id=?',r.target_type,r.target_id).n,blockCount:r.target_type==='user'?one('SELECT COUNT(*) AS n FROM blocks WHERE target=?',r.target_id).n:0}));
         return send(200,{reports,storage:storageInfo()});
       }
-      if(route==='admin/report'){
-        if(!user.is_admin)throw [403,'Nur für die Moderation.'];const id=idField(Object.fromEntries(url.searchParams),'id');const r=one('SELECT * FROM reports WHERE id=?',id);if(!r)throw [404,'Meldung nicht gefunden.'];let conversation=[];
-        if(r.target_type==='user'){conversation=all(`SELECT m.*,u.name FROM messages m JOIN users u ON u.id=m.sender JOIN requests q ON q.id=m.request_id WHERE (q.sender=? AND q.receiver=?) OR (q.sender=? AND q.receiver=?) ORDER BY m.created DESC LIMIT 500`,r.reporter,r.target_id,r.target_id,r.reporter);}
-        if(r.target_type==='message'){const message=one('SELECT m.*,u.name FROM messages m JOIN users u ON u.id=m.sender WHERE m.id=?',r.target_id);if(message)conversation=[message];}
-        conversation=conversation.map(m=>{if(m.deleted){const evidence=messageDeletion.evidence(m.id);if(evidence)return {...m,body:evidence.body};}return m;});
-        const content=r.target_type==='post'?one('SELECT id,body,title,category,user_id FROM posts WHERE id=?',r.target_id):r.target_type==='comment'?one('SELECT id,body,user_id FROM comments WHERE id=?',r.target_id):null;
-        const media=all('SELECT * FROM media WHERE removed=0 AND expires>?',now()).filter(m=>reportAllowsMedia(r,m)).map(m=>({id:m.id,kind:m.kind,created:m.created,url:`/api/admin/media?report=${r.id}&media=${m.id}`}));
-        return send(200,{report:r,conversation,content,media});
-      }
-      if(route==='admin/media'){
-        if(!user.is_admin)throw [403,'Nur für die Moderation.'];const params=Object.fromEntries(url.searchParams),r=one('SELECT * FROM reports WHERE id=?',idField(params,'report')),m=one('SELECT * FROM media WHERE id=? AND removed=0 AND expires>?',idField(params,'media'),now());
-        if(!r||!m||!reportAllowsMedia(r,m))throw [403,'Dieses Bild gehört nicht zum gemeldeten Inhalt oder Chat.'];return sendMedia(req,res,m);
+      if(['admin/report','admin/media','admin/document'].includes(route)){
+        if(!user.is_admin)throw [403,'Nur für die Moderation.'];
+        const params=Object.fromEntries(url.searchParams);
+        if(route==='admin/media'){
+          const m=moderation.file(idField(params,'report'),idField(params,'media'));
+          if(!m)throw [403,'Diese Datei gehört nicht zu einer offenen Meldung.'];
+          return sendMedia(req,res,m);
+        }
+        const r=one("SELECT * FROM reports WHERE id=? AND status='open'",idField(params,'id'));
+        if(!r)throw [404,'Meldung nicht gefunden oder bereits bearbeitet.'];
+        const detail=moderation.get(r);
+        if(route==='admin/report')return send(200,detail);
+        const doc=detail.document&&one('SELECT * FROM documents WHERE id=?',detail.document.id);
+        if(!doc)throw [404,'Dokument nicht gefunden.'];
+        const file=path.join(dataDir,'documents',path.basename(doc.file_name));
+        if(!existsSync(file))throw [410,'Dokument nicht mehr verfügbar.'];
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(doc.original_name)}`,'Cache-Control':'private, no-store','Content-Security-Policy':"default-src 'none'; sandbox"});
+        return res.end(readFileSync(file));
       }
       if(route==='comments'){
         const pid=idField(Object.fromEntries(url.searchParams),'post');
@@ -277,7 +288,7 @@ const server=http.createServer(async(req,res)=>{
         const rid=idField(Object.fromEntries(url.searchParams),'request');const r=one('SELECT * FROM requests WHERE id=?',rid);
         if(!r||r.status!=='accepted'||![r.sender,r.receiver].includes(user.id)||blocked(r.sender,r.receiver))throw [403,'Dieser Chat ist nicht freigegeben.'];
         run("UPDATE activity_notices SET read_at=? WHERE user_id=? AND target=? AND type='messages' AND read_at IS NULL",now(),user.id,rid);
-        return send(200,{messages:all('SELECT id,sender,body,created,media_id FROM (SELECT * FROM messages WHERE request_id=? AND deleted=0 AND NOT EXISTS(SELECT 1 FROM hidden_messages hm WHERE hm.message_id=messages.id AND hm.user_id=?) ORDER BY id DESC LIMIT 500) ORDER BY id',rid,user.id).map(m=>{const photo=m.media_id?one('SELECT * FROM media WHERE id=?',m.media_id):null;return {...m,mediaId:m.media_id,photoState:!m.media_id?null:!photo||photo.removed||photo.expires<=now()||photo.created+28*DAY<=now()?'expired':photo.owner_id===user.id?'own':photo.opened_at?'opened':'ready'};})});
+        return send(200,{reset:resetService.latest(rid),messages:all('SELECT id,sender,body,created,media_id FROM (SELECT * FROM messages WHERE request_id=? AND deleted=0 AND NOT EXISTS(SELECT 1 FROM hidden_messages hm WHERE hm.message_id=messages.id AND hm.user_id=?) ORDER BY id DESC LIMIT 500) ORDER BY id',rid,user.id).map(m=>{const photo=m.media_id?one('SELECT * FROM media WHERE id=?',m.media_id):null;return {...m,mediaId:m.media_id,photoState:!m.media_id?null:!photo||photo.removed||photo.expires<=now()?'expired':photo.owner_id===user.id?'own':photo.opened_at?'opened':'ready'};})});
       }
       if(route==='member'){
         const target=idField(Object.fromEntries(url.searchParams),'id');const other=one('SELECT * FROM users WHERE id=?',target);
@@ -310,8 +321,11 @@ const server=http.createServer(async(req,res)=>{
       const info=validateMedia(file);
       if(route==='upload-post'){
         const token=String(parsed.fields.uploadToken||'');if(!/^[A-Za-z0-9_-]{16,100}$/.test(token))throw [400,'Bitte lade die Seite neu und versuche den Upload noch einmal.'];
-        const previous=one('SELECT * FROM upload_receipts WHERE user_id=? AND token=?',user.id,token);if(previous)return send(200,{id:previous.post_id,mediaId:previous.media_id,repeated:true,user:safeUser(user)});
-        const content=textField(parsed.fields,'body',3,280);const category=one('SELECT * FROM categories WHERE id=?',Number(parsed.fields.category));if(!category)throw [400,'Bitte wähle eine Kategorie.'];
+        const previous=one('SELECT * FROM upload_receipts WHERE user_id=? AND token=?',user.id,token);if(previous){
+          const reset=!one('SELECT 1 FROM posts WHERE id=?',previous.post_id);
+          return send(200,{id:previous.post_id,mediaId:previous.media_id,repeated:true,reset,user:safeUser(user)});
+        }
+        const content=textField(parsed.fields,'body',3,280);const category=one('SELECT * FROM categories WHERE id=?',Number(parsed.fields.category));if(!category&&(info.kind!=='audio'||parsed.fields.category))throw [400,'Für Bilder und Videos brauchst du eine Kategorie.'];
         const price=info.kind==='image'?photoPrice(category):0;
         const viewMode=info.kind==='image'?parsed.fields.viewMode:'legacy';if(info.kind==='image'&&!['once','permanent'].includes(viewMode))throw [400,'Bitte wähle 20 Sekunden oder dauerhaft für das Foto.'];
         if(Number(parsed.fields.expectedPrice)!==price)throw [409,'Der Preis ist nicht bestätigt oder wurde geändert. Bitte prüfe den Kategorienpreis erneut.'];
@@ -320,25 +334,42 @@ const server=http.createServer(async(req,res)=>{
         let savedPath;
         try{const result=transact(()=>{
           if(price>0&&wallet(user.id).balance<price)throw [400,'Nicht genug Beleidigungen für den Foto-Upload. Hole zuerst deine Tagespunkte ab.'];
-          const id=Number(run('INSERT INTO posts(user_id,body,category,created,expires) VALUES(?,?,?,?,?)',user.id,content,category.name,now(),null).lastInsertRowid);
+          const id=Number(run('INSERT INTO posts(id,user_id,body,category,created,expires) VALUES(?,?,?,?,?,?)',resetService.nextId('posts'),user.id,content,category?.name||'',now(),null).lastInsertRowid);
           const mediaId=saveMedia(user,file,{postId:id,price,viewMode});savedPath=path.join(mediaDir,one('SELECT file_name FROM media WHERE id=?',mediaId).file_name);
           if(price)ledger(user.id,'upload:'+mediaId,-price,'Foto hochgeladen · '+category.name);
           run('INSERT INTO upload_receipts(user_id,token,post_id,media_id) VALUES(?,?,?,?)',user.id,token,id,mediaId);
           studio.reconcile(user.id);return {id,mediaId,charged:price,user:safeUser(user)};
-        });checkStorage();return send(201,result);}catch(e){if(savedPath){try{unlinkSync(savedPath);}catch{}}throw e;}
+        });
+          if(checkStorage({uid:user.id,cost:price}))return send(201,{reset:true,charged:0,user:safeUser(user)});
+          return send(201,result);}catch(e){if(savedPath){try{unlinkSync(savedPath);}catch{}}throw e;}
       }
       const rid=Number(parsed.fields.request);const r=one('SELECT * FROM requests WHERE id=?',rid);if(!r||r.status!=='accepted'||![r.sender,r.receiver].includes(user.id)||blocked(r.sender,r.receiver))throw [403,'Dieser Chat ist nicht freigegeben.'];
       if(info.kind!=='image')throw [400,'Im Chat sind nur Bilder erlaubt.'];
       const receipt=one('SELECT result FROM paid_receipts WHERE user_id=? AND kind=? AND token=?',user.id,'chat-photo',parsed.fields.sendToken);
-      if(receipt)return send(200,JSON.parse(receipt.result));
+      if(receipt){
+        const previous=JSON.parse(receipt.result);
+        if(!one('SELECT 1 FROM media WHERE id=? AND removed=0',previous.mediaId))return send(200,{reset:true,repeated:true});
+        return send(200,previous);
+      }
       file=await optimizeMedia(file,info.kind);
       reserveStorage(file.data.length);
       let chatFile;
-      try{const result=paidAction(user.id,'chat-photo',parsed.fields.sendToken,()=>{debit(user.id,20,'chat-photo:'+user.id+':'+parsed.fields.sendToken,'Chat-Foto gesendet',parsed.fields.expectedCost);const mediaId=saveMedia(user,file,{requestId:rid,price:0});chatFile=path.join(mediaDir,one('SELECT file_name FROM media WHERE id=?',mediaId).file_name);run('INSERT INTO messages(request_id,sender,body,created,media_id) VALUES(?,?,?,?,?)',rid,user.id,'[Foto:'+mediaId+']',now(),mediaId);return {mediaId};});activity.notify(r.sender===user.id?r.receiver:r.sender,user.id,'messages',rid,'photo:'+result.mediaId);checkStorage();return send(201,result);}catch(e){if(chatFile){try{unlinkSync(chatFile);}catch{}}throw e;}
+      try{const result=paidAction(user.id,'chat-photo',parsed.fields.sendToken,()=>{debit(user.id,20,'chat-photo:'+user.id+':'+parsed.fields.sendToken,'Chat-Foto gesendet',parsed.fields.expectedCost);const mediaId=saveMedia(user,file,{requestId:rid,price:0});chatFile=path.join(mediaDir,one('SELECT file_name FROM media WHERE id=?',mediaId).file_name);run('INSERT INTO messages(id,request_id,sender,body,created,media_id) VALUES(?,?,?,?,?,?)',resetService.nextId('messages'),rid,user.id,'[Foto:'+mediaId+']',now(),mediaId);return {mediaId};});
+        if(checkStorage({uid:user.id,cost:20}))return send(201,{reset:true,charged:0,user:safeUser(user)});
+        activity.notify(r.sender===user.id?r.receiver:r.sender,user.id,'messages',rid,'photo:'+result.mediaId);
+        return send(201,result);}catch(e){if(chatFile){try{unlinkSync(chatFile);}catch{}}throw e;}
     }
     if(!contentType.startsWith('application/json'))throw [403,'Ungültige Anfrage. Bitte lade die Seite neu.'];
     // A custom request header and JSON enforce a same-origin browser request; CORS is never enabled.
     const b=await body(req);
+    if(['post','message'].includes(route)){
+      resetService.assertWritable();
+      const s=storageInfo();
+      if(s.used>=s.total) {
+        checkStorage();
+        throw [507,'Der Speicher ist voll. Bitte versuche es später erneut. Es wurde nichts abgebucht.'];
+      }
+    }
     if(route==='register'||route==='login'){
       rate('auth:'+req.socket.remoteAddress,12,60000);
       const name=textField(b,'name',3,24);const password=textField(b,'password',10,128);
@@ -346,7 +377,7 @@ const server=http.createServer(async(req,res)=>{
       let u=one('SELECT * FROM users WHERE name=?',name);
       if(route==='register'){
         if(b.consent!==true||b.adult!==true)throw [400,'Du musst den Spielregeln zustimmen und mindestens 18 Jahre alt sein.'];
-        if(u)throw [409,'Dieser Name ist schon vergeben.'];
+        if(u||name.toLowerCase()==='lima')throw [409,'Dieser Name ist schon vergeben.'];
         const profile=profileFields(b);
         const salt=randomBytes(16).toString('hex');const key=await derive(password,salt,64);
         try{run('INSERT INTO users(name,hash,color,created,gender,orientation,queer,identity_visible) VALUES(?,?,?,?,?,?,?,?)',name,salt+':'+key.toString('hex'),colors[Math.floor(Math.random()*colors.length)],now(),profile.gender,profile.orientation,profile.queer,profile.identityVisible?1:0);}catch(e){if(e.code?.includes('CONSTRAINT')||e.message.includes('UNIQUE'))throw [409,'Dieser Name ist schon vergeben.'];throw e;}
@@ -424,8 +455,12 @@ const server=http.createServer(async(req,res)=>{
       if(b.targetType==='post')postAccess(user.id,target);
       if(b.targetType==='comment'){const c=one('SELECT * FROM comments WHERE id=?',target);if(!c)throw [404,'Kommentar nicht gefunden.'];postAccess(user.id,c.post_id);}
       if(b.targetType==='media')mediaAccess(user,target);
-      if(b.targetType==='message'){const m=one('SELECT * FROM messages WHERE id=?',target),q=m?one('SELECT * FROM requests WHERE id=?',m.request_id):null;if(!q||![q.sender,q.receiver].includes(user.id))throw [403,'Du kannst keine fremden Chatnachrichten melden.'];}
-      const existing=one('SELECT id FROM reports WHERE reporter=? AND target_type=? AND target_id=? AND created>?',user.id,b.targetType,target,now()-7*DAY);if(existing)throw [409,'Diesen Inhalt hast du diese Woche bereits gemeldet.'];const reason=typeof b.reason==='string'?b.reason.trim().slice(0,600):'';const created=run('INSERT INTO reports(reporter,target_type,target_id,reason,created) VALUES(?,?,?,?,?)',user.id,b.targetType,target,reason,now());return send(201,{ok:true,id:Number(created.lastInsertRowid)});
+      if(b.targetType==='message'){const m=one('SELECT * FROM messages WHERE id=? AND deleted=0',target),q=m?one('SELECT * FROM requests WHERE id=?',m.request_id):null;if(!q||![q.sender,q.receiver].includes(user.id))throw [403,'Du kannst keine fremden Chatnachrichten melden.'];}
+      const existing=one('SELECT id FROM reports WHERE reporter=? AND target_type=? AND target_id=? AND created>?',user.id,b.targetType,target,now()-7*DAY);if(existing)throw [409,'Diesen Inhalt hast du diese Woche bereits gemeldet.'];const reason=typeof b.reason==='string'?b.reason.trim().slice(0,600):'';const id=transact(()=>{
+        const row=run('INSERT INTO reports(reporter,target_type,target_id,reason,created) VALUES(?,?,?,?,?)',user.id,b.targetType,target,reason,now());
+        moderation.capture(one('SELECT * FROM reports WHERE id=?',row.lastInsertRowid));
+        return Number(row.lastInsertRowid);
+      });return send(201,{ok:true,id});
     }
     if(route==='moderation/read'){
       if(!user)throw [401,'Bitte melde dich an.'];
@@ -440,17 +475,13 @@ const server=http.createServer(async(req,res)=>{
       if(!['keep','delete','warn','suspend','ban'].includes(action))throw [400,'Ungültige Moderationsaktion.'];
       if(action==='delete'&&r.target_type==='user')throw [400,'Wähle zum Löschen bitte einen konkreten Beitrag, ein Foto oder eine Nachricht.'];
       const fine=Math.max(0,Math.min(100,Number(b.fine)||0));
-      let targetUser=null;
-      if(r.target_type==='user')targetUser=r.target_id;
-      else if(r.target_type==='post'||r.target_type==='comment')targetUser=one(`SELECT user_id FROM ${r.target_type==='post'?'posts':'comments'} WHERE id=?`,r.target_id)?.user_id;
-      else if(r.target_type==='media')targetUser=one('SELECT owner_id FROM media WHERE id=?',r.target_id)?.owner_id;
-      else if(r.target_type==='message')targetUser=one('SELECT sender FROM messages WHERE id=?',r.target_id)?.sender;
+      const targetUser=moderation.get(r).owner;
       let amount=0;
       transact(()=>{
         if(action==='delete'){
           const deleteFile=m=>{if(!m)return;removeMedia(m);run("UPDATE messages SET deleted=1,body='' WHERE media_id=?",m.id);run('DELETE FROM photo_views WHERE media_id=?',m.id);};
           if(r.target_type==='post'){run('UPDATE posts SET deleted=1 WHERE id=?',r.target_id);for(const m of all('SELECT * FROM media WHERE post_id=? AND removed=0',r.target_id))deleteFile(m);}
-          if(r.target_type==='comment')run('DELETE FROM comments WHERE id=?',r.target_id);
+          if(r.target_type==='comment'){resetService.retire('comments');run('DELETE FROM comments WHERE id=?',r.target_id);}
           if(r.target_type==='media')deleteFile(one('SELECT * FROM media WHERE id=?',r.target_id));
           if(r.target_type==='message'){
             const message=one('SELECT * FROM messages WHERE id=?',r.target_id);
@@ -467,6 +498,7 @@ const server=http.createServer(async(req,res)=>{
         }
         run('UPDATE reports SET status=?,reviewed=?,reviewer=?,action_note=? WHERE id=?',action==='keep'?'kept':'closed',now(),user.id,note,report);
       });
+      moderation.flush();
       return send(200,{ok:true});
     }
     if(route==='react'){
@@ -484,12 +516,12 @@ const server=http.createServer(async(req,res)=>{
     }
     if(route==='post'){
       rate('post:'+user.id,5);const content=textField(b,'body',3,280);const category=Number.isFinite(Number(b.category))?one('SELECT * FROM categories WHERE id=?',Number(b.category)):one('SELECT * FROM categories WHERE name=?',String(b.category||''));if(b.category&&!category)throw [400,'Diese Kategorie gibt es nicht.'];
-      const id=run('INSERT INTO posts(user_id,body,category,created,expires) VALUES(?,?,?,?,?)',user.id,content,category?.name||'',now(),null).lastInsertRowid;studio.reconcile(user.id);return send(201,{id:Number(id)});
+      const id=run('INSERT INTO posts(id,user_id,body,category,created,expires) VALUES(?,?,?,?,?,?)',resetService.nextId('posts'),user.id,content,category?.name||'',now(),null).lastInsertRowid;studio.reconcile(user.id);return send(201,{id:Number(id)});
     }
     if(['flower','save','hide','delete-post','comment'].includes(route)){
       const pid=idField(b,'post');const p=postAccess(user.id,pid);
-      if(route==='delete-post'){if(p.user_id!==user.id)throw [403,'Du kannst nur eigene Sprüche löschen.'];transact(()=>{run("DELETE FROM reactions WHERE (kind='post' AND target_id=?) OR (kind='comment' AND target_id IN(SELECT id FROM comments WHERE post_id=?))",pid,pid);run('UPDATE posts SET deleted=1 WHERE id=?',pid);});for(const m of all('SELECT * FROM media WHERE post_id=? AND removed=0',pid))removeMedia(m);return send(200,{ok:true});}
-      if(route==='comment'){const content=textField(b,'body',1,280);rate('comment:'+user.id,12);const parent=b.parent==null?null:idField(b,'parent');if(parent){const c=one('SELECT * FROM comments WHERE id=? AND post_id=?',parent,pid);if(!c||blocked(user.id,c.user_id))throw [400,'Dieser Kommentar kann nicht beantwortet werden.'];}const id=run('INSERT INTO comments(user_id,post_id,body,created,parent_id) VALUES(?,?,?,?,?)',user.id,pid,content,now(),parent).lastInsertRowid;if(parent){const parentOwner=one('SELECT user_id FROM comments WHERE id=?',parent);activity.notify(parentOwner.user_id,user.id,'replies',pid,'reply:'+id);}return send(201,{id:Number(id)});}
+      if(route==='delete-post'){if(p.user_id!==user.id)throw [403,'Du kannst nur eigene Sprüche löschen.'];transact(()=>{run("DELETE FROM reactions WHERE (kind='post' AND target_id=?) OR (kind='comment' AND target_id IN(SELECT id FROM comments WHERE post_id=?))",pid,pid);run('UPDATE posts SET deleted=1 WHERE id=?',pid);for(const m of all('SELECT * FROM media WHERE post_id=? AND removed=0',pid))removeMedia(m);});moderation.flush();return send(200,{ok:true});}
+      if(route==='comment'){const content=textField(b,'body',1,280);rate('comment:'+user.id,12);const parent=b.parent==null?null:idField(b,'parent');if(parent){const c=one('SELECT * FROM comments WHERE id=? AND post_id=?',parent,pid);if(!c||blocked(user.id,c.user_id))throw [400,'Dieser Kommentar kann nicht beantwortet werden.'];}const id=run('INSERT INTO comments(id,user_id,post_id,body,created,parent_id) VALUES(?,?,?,?,?,?)',resetService.nextId('comments'),user.id,pid,content,now(),parent).lastInsertRowid;if(parent){const parentOwner=one('SELECT user_id FROM comments WHERE id=?',parent);activity.notify(parentOwner.user_id,user.id,'replies',pid,'reply:'+id);}return send(201,{id:Number(id)});}
       if(route==='hide'){run('INSERT OR IGNORE INTO hidden VALUES(?,?)',user.id,pid);return send(200,{ok:true});}
       if(route==='save'&&!safeUser(user).plus)throw [403,'Deine Spruchsammlung ist eine Plus-Funktion.'];
       if(route==='flower'){
@@ -520,7 +552,7 @@ const server=http.createServer(async(req,res)=>{
     if(route==='message'){
       const rid=idField(b,'request');const r=one('SELECT * FROM requests WHERE id=?',rid);
       if(!r||r.status!=='accepted'||![r.sender,r.receiver].includes(user.id)||blocked(r.sender,r.receiver))throw [403,'Dieser Chat ist nicht freigegeben.'];
-      rate('chat:'+user.id,20);const content=textField(b,'body',1,1000);const result=paidAction(user.id,'message',b.sendToken,()=>{debit(user.id,5,'message:'+user.id+':'+b.sendToken,'Textnachricht gesendet',b.expectedCost);return {id:Number(run('INSERT INTO messages(request_id,sender,body,created) VALUES(?,?,?,?)',rid,user.id,content,now()).lastInsertRowid)};});const messageId=result.id;activity.notify(r.sender===user.id?r.receiver:r.sender,user.id,'messages',rid,'message:'+messageId);return send(201,{ok:true,user:safeUser(user)});
+      rate('chat:'+user.id,20);const content=textField(b,'body',1,1000);const result=paidAction(user.id,'message',b.sendToken,()=>{debit(user.id,5,'message:'+user.id+':'+b.sendToken,'Textnachricht gesendet',b.expectedCost);return {id:Number(run('INSERT INTO messages(id,request_id,sender,body,created) VALUES(?,?,?,?,?)',resetService.nextId('messages'),rid,user.id,content,now()).lastInsertRowid)};});const messageId=result.id;activity.notify(r.sender===user.id?r.receiver:r.sender,user.id,'messages',rid,'message:'+messageId);return send(201,{ok:true,user:safeUser(user)});
     }
     throw [404,'Nicht gefunden.'];
   }catch(e){if(!Array.isArray(e))console.error(e);if(!res.headersSent)send(Array.isArray(e)?e[0]:500,{error:Array.isArray(e)?e[1]:'Etwas hat nicht geklappt. Bitte versuche es erneut.'});else res.end();}

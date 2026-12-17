@@ -6,13 +6,25 @@ function showEvent(event){
  if(event.id===lastId&&document.querySelector(".feed-reset-dialog"))return;
  lastId=event.id;globalThis.musicDeck?.pause();
  document.querySelectorAll("audio,video").forEach(media=>media.pause());
- const update=()=>{if(!event.preview&&typeof refresh==="function")refresh().catch(()=>{});};
+ const update=()=>{
+   if(event.preview)return;
+   if(typeof refresh==="function")refresh().catch(()=>{});
+   if(typeof modalView!=='undefined'&&modalView==='chat'){
+     if(typeof gamesVisible!=='undefined'&&gamesVisible)loadChatGames(true).catch(()=>{});
+     loadChatMessages().catch(()=>{});
+   }
+ };
+ if(!event.preview)globalThis.musicDeck?.stop();
  FeedResetAnimation.play(event,{preview:!!event.preview,shared:true,onEnd:update});update();
 }
 function disconnect(){source?.close();source=null;}
 function connect(){
  if(document.hidden||typeof EventSource==='undefined'||source)return;
  source=new EventSource('/api/reset-stream');
+ source.addEventListener('ready',message=>{
+   let event;try{event=JSON.parse(message.data);}catch{return;}
+   if(event.reset&&typeof feedReset!=='undefined'&&feedReset!==event.reset&&typeof refresh==='function')refresh().catch(()=>{});
+ });
  source.addEventListener('feed-reset',message=>{
    if(document.hidden)return;
    let event;try{event=JSON.parse(message.data);}catch{return;}

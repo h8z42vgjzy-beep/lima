@@ -39,10 +39,11 @@ test('Unauthenticated users, outsiders, blocked chats, photos and invalid scopes
   rejects(()=>h.remove(1,3,'self'),400);rejects(()=>h.remove(1,1,'invalid'),400);rejects(()=>h.remove(1,'1','self'),400);
   h.run('INSERT INTO blocks VALUES(2,1)');rejects(()=>h.remove(1,1,'everyone'),403);assert.equal(h.one('SELECT deleted FROM messages WHERE id=1').deleted,0);
 });
-test('Reported text has a moderation-only copy for up to 28 days; ordinary deleted text has none',t=>{
+test('Reported text has a moderation-only copy until the case closes; ordinary deleted text has none',t=>{
   const h=setup(t);h.run("INSERT INTO reports VALUES('message',1,2,'open')");h.remove(1,1,'everyone');assert.equal(h.service.evidence(1).body,'Hallo');
   h.remove(2,2,'everyone');assert.equal(h.service.evidence(2),undefined);assert.equal(h.one('SELECT body FROM messages WHERE id=2').body,'');
-  h.advance(28*86400000+1);h.service.cleanup();assert.equal(h.service.evidence(1),undefined);
+  h.advance(400*86400000);h.service.cleanup();assert.equal(h.service.evidence(1).body,'Hallo');
+  h.run("UPDATE reports SET status='closed'");h.service.cleanup();assert.equal(h.service.evidence(1),undefined);
 });
 test('A user report preserves only the reported sender text in the reporter’s own conversation',t=>{
   const h=setup(t);h.run("INSERT INTO reports VALUES('user',1,2,'open')");h.remove(1,1,'everyone');assert.equal(h.service.evidence(1).body,'Hallo');

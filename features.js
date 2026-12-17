@@ -5,7 +5,7 @@ let photoGeneration = 0;
 let currentPhotoURL = null;
 let gamesVisible = false;
 
-function reactionBurst(rect, symbol = '✳') {
+function reactionBurst(rect, symbol = '✱') {
   if(globalThis.fStudio){globalThis.fStudio.effect(rect,true);return;}
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   for (let i = 0; i < 4; i++) {
@@ -22,33 +22,41 @@ function renderPostMedia(p) {
   const m = p.media;
   if (!m) return '';
   if (m.kind === 'image') {
-    if(m.view_mode==='once'&&!m.owned)return `<div class="post-media photo-locked"><span>◷</span><strong>20-Sekunden-Foto</strong>${m.viewed?'<p>Bereits geöffnet · nicht erneut verfügbar</p>':`<button class="button dark" data-action="unlock" data-id="${m.id}">Einmal öffnen · ${points(m.open_price)} ✳</button><small>Jede Person kann dieses Foto einmal 20 Sekunden ansehen.</small>`}</div>`;
+    if(m.view_mode==='once'&&!m.owned)return `<div class="post-media photo-locked"><span>◷</span><strong>20-Sekunden-Foto</strong>${m.viewed?'<p>Bereits geöffnet · nicht erneut verfügbar</p>':`<button class="button dark" data-action="unlock" data-id="${m.id}">Einmal öffnen · ${points(m.open_price)} ✱</button><small>Jede Person kann dieses Foto einmal 20 Sekunden ansehen.</small>`}</div>`;
 
     return `<div class="post-media photo-card">${m.unlocked
-      ? `<button class="photo-preview" data-action="view-photo" data-id="${m.id}" aria-label="Foto vergrößern"><img src="/media/${m.id}" alt="Foto von ${esc(p.name)}" loading="lazy" decoding="async" width="1200" height="900" data-photo="${m.id}"></button><small>${m.owned ? `Dein Foto · andere öffnen für ${points(m.open_price)} ✳ · dein Anteil ${points(m.open_price / 2)} ✳` : 'Freigeschaltet · ohne erneute Kosten'}</small>`
-      : `<div class="photo-locked"><span aria-hidden="true">▧</span><strong>Ein Foto. Dein nächster Einblick.</strong><button class="button dark small" data-action="unlock" data-id="${m.id}">${m.open_price ? `Foto öffnen · ${points(m.open_price)} ✳` : 'Foto öffnen · kostenlos'}</button><small>${points(m.open_price / 2)} ✳ gehen an ${esc(p.name)} · einmalig pro Person</small><small>${m.view_mode==='permanent'?'Dauerhaft ansehen · bis zur manuellen Löschung':'Bis zum Ablauf erneut ansehen'}</small></div>`}</div>`;
+      ? `<button class="photo-preview" data-action="view-photo" data-id="${m.id}" aria-label="Foto vergrößern"><img src="/media/${m.id}" alt="Foto von ${esc(p.name)}" loading="lazy" decoding="async" width="1200" height="900" data-photo="${m.id}"></button><small>${m.owned ? `Dein Foto · andere öffnen für ${points(m.open_price)} ✱ · dein Anteil ${points(m.open_price / 2)} ✱` : 'Freigeschaltet · ohne erneute Kosten'}</small>`
+      : `<div class="photo-locked"><span aria-hidden="true">▧</span><strong>Ein Foto. Dein nächster Einblick.</strong><button class="button dark small" data-action="unlock" data-id="${m.id}">${m.open_price ? `Foto öffnen · ${points(m.open_price)} ✱` : 'Foto öffnen · kostenlos'}</button><small>${points(m.open_price / 2)} ✱ gehen an ${esc(p.name)} · einmalig pro Person</small><small>${m.view_mode==='permanent'?'Dauerhaft ansehen · bis zur manuellen Löschung':'Bis zum Ablauf erneut ansehen'}</small></div>`}</div>`;
   }
   return m.kind === 'video'
     ? `<video class="post-media feed-video" controls playsinline preload="none" data-src="/media/${m.id}" aria-label="Video von ${esc(p.name)}"></video>`
-    : `<div class="audio-card" data-audio-card="${m.id}"><div class="record-art" aria-hidden="true"><span>f✳</span></div><div class="audio-info"><small>SOUNDTRACK ZUM WELTSCHMERZ</small><strong>${esc(p.body.slice(0,80))}</strong><span>Von ${esc(p.name)} · kostenlos anhören</span></div><button class="audio-play" data-action="play-music" data-id="${m.id}" aria-label="Musik von ${esc(p.name)} abspielen">▶</button><div class="audio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
+    : `<div class="audio-card" data-audio-card="${m.id}"><div class="record-art" aria-hidden="true"><span>f✱</span></div><div class="audio-info"><small>Musik</small><strong>${esc(p.body.slice(0,80))}</strong><span>Von ${esc(p.name)} · kostenlos anhören</span></div><button class="audio-play" data-action="play-music" data-id="${m.id}" aria-label="Musik von ${esc(p.name)} abspielen">▶</button><div class="audio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
 }
 
+function needsCategory(file) {
+  return !!file && !/\.(mp3|m4a|ogg|wav)$/i.test(file.name);
+}
 function updateUploadPrice() {
   const hint = $('#upload-price'), file = $('#post-file')?.files[0];
   if (!hint) return;
   let mode=$('#photo-mode');if(!mode){const label=document.createElement('label');label.className='field';label.id='photo-mode-field';label.innerHTML='Foto-Sichtbarkeit<select id="photo-mode"><option value="once">Einmal pro Person · 20 Sekunden</option><option value="permanent">Mehrfach sichtbar · bis zur Löschung oder Speicherbereinigung</option></select>';hint.before(label);mode=label.querySelector('select');}$('#photo-mode-field').hidden=!file||! /\.(jpe?g|png|webp)$/i.test(file.name);
 
   const category = categories.find(c => String(c.id) === $('#post-category').value);
-  $('#post-category').required = !!file;
+  const select=$('#post-category');
+  select.required=needsCategory(file);
+  if(select.options?.[0])select.options[0].textContent=select.required?'Kategorie wählen':'Ohne Kategorie';
   hint.hidden = !file;
-  if (!file) { const button=$('#post-form button[type="submit"]');if(button)button.textContent='Beitrag posten ↗'; return; }
-  if (!category) { hint.textContent = 'Wähle eine Kategorie, um den Preis vor dem Upload zu sehen.'; return; }
+  if (!file) { const button=$('#post-form button[type="submit"]');if(button)button.textContent='Posten'; return; }
+  if (!category && needsCategory(file)) {
+    hint.textContent = 'Wähle eine Kategorie für dein Bild oder Video.';
+    const submit=$('#post-form button[type="submit"]');if(submit)submit.textContent='Posten';return;
+  }
   const isImage = /\.(jpe?g|png|webp)$/i.test(file.name);
   hint.textContent = isImage
     ? `Foto hochladen: ${points(category.photo_price)} Beleidigungen. Andere zahlen einmalig ${points(category.photo_price)} zum Öffnen; du erhältst davon ${points(category.photo_price / 2)}. Dein Guthaben: ${points(user?.balance)}.`
-    : 'Musik- und Video-Uploads sind kostenlos. Kategorie und Dateirechte müssen bestätigt sein.';
+    : 'Hochladen ist kostenlos. Bitte bestätige die Dateirechte.';
   const button = $('#post-form button[type="submit"]');
-  if (button) button.textContent = isImage ? `Foto posten · ${points(category.photo_price)} ✳` : 'Beitrag posten ↗';
+  if (button) button.textContent = isImage ? `Foto posten · ${points(category.photo_price)} ✱` : 'Posten';
 }
 
 async function validateLocalFile(file) {
@@ -76,7 +84,7 @@ async function submitFeedPost(e) {
   if (!requireUser('compose')) return;
   const form = e.target, button = e.submitter;
   const body = $('#post-body').value.trim(), category = categories.find(c => String(c.id) === $('#post-category').value);
-  if (!category && $('#post-file').files[0]) { toast('Bitte wähle für die Datei eine Kategorie aus.'); $('#post-category').focus(); return; }
+  if (!category && needsCategory($('#post-file').files[0])) { toast('Bitte wähle für die Datei eine Kategorie aus.'); $('#post-category').focus(); return; }
   if (body.length < 3) { toast('Bitte schreibe mindestens drei Zeichen dazu.'); $('#post-body').focus(); return; }
   const file = $('#post-file').files[0];
   button.disabled = true;
@@ -89,12 +97,19 @@ async function submitFeedPost(e) {
       if (price && user.balance < price) throw Error('Für dieses Foto fehlen Beleidigungen. Hole zuerst deine Tagespunkte ab.');
       if (!postUploadToken) postUploadToken = crypto.randomUUID();
       const fd = new FormData();
-      fd.set('body', body); fd.set('category', category.id); fd.set('rights', 'true'); fd.set('file', await globalThis.fMedia?.prepare(file)||file);
+      fd.set('body', body); fd.set('category', category?.id||''); fd.set('rights', 'true'); fd.set('file', await globalThis.fMedia?.prepare(file)||file);
       fd.set('viewMode',$('#photo-mode')?.value||'once');fd.set('expectedPrice', price); fd.set('uploadToken', postUploadToken);
-      const result = await api('upload-post', fd); charged = result.charged || 0;
+      const result = await api('upload-post', fd);
+      if (result.reset) {
+        postUploadToken = null;
+        await refresh();
+        toast('Speicher geleert. Bitte poste den Beitrag nach dem Film erneut.');
+        return;
+      }
+      charged = result.charged || 0;
     } else await api('post', { body, category: category?.id || null });
-    form.reset(); postUploadToken = null; $('#upload-rights').hidden = true; $('#upload-price').hidden = true;
-    $('#char-count').textContent = '0 / 280'; button.textContent = 'Beitrag posten ↗';
+    form.reset(); updateUploadPrice(); postUploadToken = null; $('#upload-rights').hidden = true; $('#upload-price').hidden = true;
+    $('#char-count').textContent = '0 / 280'; button.textContent = 'Posten';
     filter = 'Alle'; sort = 'new'; $('#sort').value = 'new'; await refresh();
     toast(charged ? `Foto veröffentlicht. ${points(charged)} Beleidigungen abgezogen.` : 'Dein Beitrag ist veröffentlicht.');
   } catch (error) { toast(error.message); } finally { button.disabled = false; }
@@ -144,7 +159,7 @@ async function confirmPhotoUnlock(id) {
   if (!m) { await refresh(); throw Error('Bitte öffne den aktuellen Foto-Beitrag erneut.'); }
   if (m.unlocked && m.view_mode!=='once') return displayPhoto('/media/' + id);
   if(m.view_mode==='once'&&m.viewed)throw Error('Dieses Foto wurde bereits geöffnet.');
-  showModal(`<div class="modal-eyebrow">FOTO FREISCHALTEN</div><h2 id="modal-title">${m.view_mode==='once'?'Einmal zahlen. 20 Sekunden ansehen.':'Einmal zahlen. Wieder ansehen.'}</h2><p>Dieses Foto kostet <strong>${points(m.open_price)} Beleidigungen</strong>. Davon erhält die hochladende Person ${points(m.open_price / 2)}.</p><p>Dein Guthaben: ${points(user.balance)}. ${m.view_mode==='once'?'Nach dem ersten Öffnen bleiben 20 Sekunden. Danach kannst du das Foto nicht erneut öffnen.':m.view_mode==='permanent'?'Dieses Foto bleibt bis zur manuellen Löschung verfügbar.':'Die Freischaltung gilt bis zur Löschung des Beitrags.'}</p><button class="button dark full" data-action="confirm-unlock" data-id="${id}" data-price="${m.open_price}">${points(m.open_price)} ✳ bezahlen &amp; öffnen</button><button class="text-link" data-action="close">Abbrechen</button>`, 'photo-confirm');
+  showModal(`<div class="modal-eyebrow">FOTO FREISCHALTEN</div><h2 id="modal-title">${m.view_mode==='once'?'Einmal zahlen. 20 Sekunden ansehen.':'Einmal zahlen. Wieder ansehen.'}</h2><p>Dieses Foto kostet <strong>${points(m.open_price)} Beleidigungen</strong>. Davon erhält die hochladende Person ${points(m.open_price / 2)}.</p><p>Dein Guthaben: ${points(user.balance)}. ${m.view_mode==='once'?'Nach dem ersten Öffnen bleiben 20 Sekunden. Danach kannst du das Foto nicht erneut öffnen.':m.view_mode==='permanent'?'Dieses Foto bleibt bis zur manuellen Löschung verfügbar.':'Die Freischaltung gilt bis zur Löschung des Beitrags.'}</p><button class="button dark full" data-action="confirm-unlock" data-id="${id}" data-price="${m.open_price}">${points(m.open_price)} ✱ bezahlen &amp; öffnen</button><button class="text-link" data-action="close">Abbrechen</button>`, 'photo-confirm');
 }
 async function purchasePhoto(id, price) {
   const result = await api('unlock', { media: id, expectedPrice: price });
@@ -161,34 +176,35 @@ async function showWalletHistory() {
   if(!requireUser())return;
   user=(await api('me')).user;if(!user)return;updateUser();
   const data=await api('wallet');
-  showModal(`<div class="modal-eyebrow">DEINE BELEIDIGUNGEN</div><h2 id="modal-title">${points(data.balance)} Beleidigungen</h2><button class="button dark full" data-action="daily" ${user.canClaim?'':'disabled'}>${user.canClaim?'Belohnungen abholen · 300 ✳':'Heute bereits 300 abgeholt ✓'}</button><p class="form-hint">Einmal täglich · Zeitzone Berlin.</p><h3>Verlauf</h3><p>Alle aktuellen Guthabenbestandteile: Tagespunkte, erhaltene Reaktionen, Kosten und Einnahmen. Reaktionsbuchungen zeigen den gegenwärtigen Stand einer Bewertung.</p>${data.entries.length?data.entries.map(e=>`<div class="transaction-row"><span class="transaction-icon">${e.amount>0?'↙':'↗'}</span><div class="transaction-copy"><strong>${esc(e.description)}</strong><small>${new Date(e.created).toLocaleString(globalThis.fLocale?.get()||'de')}</small></div><strong class="transaction-amount ${e.amount>0?'positive':''}">${e.amount>0?'+':''}${points(e.amount)} ✳</strong></div>`).join(''):'<div class="empty">Noch keine Buchungen.</div>'}`, 'wallet-history');
+  showModal(`<div class="modal-eyebrow">DEINE BELEIDIGUNGEN</div><h2 id="modal-title">${points(data.balance)} Beleidigungen</h2><button class="button dark full" data-action="daily" ${user.canClaim?'':'disabled'}>${user.canClaim?'Belohnungen abholen · 300 ✱':'Heute bereits 300 abgeholt ✓'}</button><p class="form-hint">Einmal täglich · Zeitzone Berlin.</p><h3>Verlauf</h3>${data.entries.length?data.entries.map(e=>`<div class="transaction-row"><span class="transaction-icon">${e.amount>0?'↙':'↗'}</span><div class="transaction-copy"><strong>${esc(e.description)}</strong><small>${new Date(e.created).toLocaleString(globalThis.fLocale?.get()||'de')}</small></div><strong class="transaction-amount ${e.amount>0?'positive':''}">${e.amount>0?'+':''}${points(e.amount)} ✱</strong></div>`).join(''):'<div class="empty">Noch keine Buchungen.</div>'}`, 'wallet-history');
 }
 
 function updateChatSendPrice(){
   const input=$('#message-input'),file=$('#chat-file')?.files[0],form=$('#message-form');if(!input||!form)return;
   const cost=(input.value.trim()?5:0)+(file?20:0),button=form.querySelector('button[type="submit"]');
-  if(button){button.textContent=(cost||5)+' ✳ ↗';button.disabled=!cost;}
+  if(button){button.textContent=(cost||5)+' ↗';button.setAttribute('aria-label','Senden für '+(cost||5)+' Beleidigungen');button.disabled=!cost;}
   const attachment=$('#chat-attachment');if(attachment){attachment.hidden=!file;if(file){attachment.querySelector('span').textContent=file.name;}}
 }
 
 async function renderChatScreen(id, person) {
   gamesVisible = false; chatId = id; chatPerson = person;
-  showModal(`<div class="chat-heading"><button class="chat-back" data-action="chats" aria-label="Zurück zu Chats">←</button>${avatar(person)}<div><h2 id="modal-title">${esc(person.name)}</h2><div class="form-hint">Einzelchat freigegeben</div></div></div><div class="chat-tools"><button class="mini-button" id="games-toggle" data-action="chat-games" aria-expanded="false" aria-controls="chat-games">Spiele · Einladung 5 ✳</button><button class="mini-button" data-action="report" data-type="user" data-id="${person.id}">Melden</button><button class="block-chat" data-action="block" data-id="${person.id}">Blockieren</button></div><section id="chat-games" class="chat-games" hidden aria-label="Spiele für diesen Einzelchat"></section><div class="messages" id="messages" aria-live="polite"></div><div id="chat-attachment" class="chat-attachment" hidden><span data-user-content></span><button type="button" data-action="remove-chat-photo" aria-label="Foto entfernen">×</button></div><form id="message-form" class="chat-form"><label class="sr-only" for="message-input">Deine Nachricht</label><input id="message-input" name="body" maxlength="1000" autocomplete="off" placeholder="Dein nächster Konter …"><label class="upload-label">Foto<input id="chat-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Chat-Foto auswählen · Senden kostet 20 Beleidigungen"></label><button class="button dark" type="submit" aria-label="Nachricht senden">5 ✳ ↗</button></form><p class="form-hint">Text senden: 5 Beleidigungen. Lesen: kostenlos. Chat-Foto senden: 20 Beleidigungen; öffnen: kostenlos, einmal für die andere Person 20 Sekunden sichtbar. Nach 28 Tagen aus dem aktiven System gelöscht. Textnachrichten bleiben erhalten.</p>`, 'chat');
+  showModal(`<div class="chat-heading"><button class="chat-back" data-action="chats" aria-label="Zurück zu Chats">←</button>${avatar(person)}<div><h2 id="modal-title">${esc(person.name)}</h2></div></div><div class="chat-tools"><button class="mini-button" id="games-toggle" data-action="chat-games" aria-expanded="false" aria-controls="chat-games">Spiele öffnen</button><button class="mini-button" data-action="report" data-type="user" data-id="${person.id}">Melden</button><button class="block-chat" data-action="block" data-id="${person.id}">Blockieren</button></div><section id="chat-games" class="chat-games" hidden aria-label="Spiele für diesen Einzelchat"></section><div class="messages" id="messages" aria-live="polite"></div><div id="chat-attachment" class="chat-attachment" hidden><span data-user-content></span><button type="button" data-action="remove-chat-photo" aria-label="Foto entfernen">×</button></div><form id="message-form" class="chat-form"><label class="sr-only" for="message-input">Deine Nachricht</label><input id="message-input" name="body" maxlength="1000" autocomplete="off" placeholder="Nachricht"><label class="upload-label" title="Foto senden"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15.8" cy="9" r="1.5"/></svg><input id="chat-file"  type="file" accept="image/jpeg,image/png,image/webp" aria-label="Chat-Foto auswählen · Senden kostet 20 Beleidigungen"></label><button class="button dark" type="submit" aria-label="Nachricht senden">5 ↗</button></form><details class="chat-prices"><summary aria-label="Preise und Sichtbarkeit">Text 5 · Foto 20 · Lesen kostenlos</summary><p>Ein Foto ist für die andere Person einmal 20 Sekunden sichtbar. Nachrichten und Fotos werden bei vollem Speicher zurückgesetzt. Offene Meldungen bleiben bis zur Entscheidung bei der Moderation.</p></details>`, 'chat');
   chatId = id;$('#message-input').addEventListener('input',updateChatSendPrice);$('#chat-file').addEventListener('change',updateChatSendPrice);updateChatSendPrice();
   const load = () => Promise.all([loadMessages(), loadChatGames()]);
-  await load(); chatTimer = setInterval(() => load().catch(() => {}), 2500);
+  await load(); if(chatId!==id||modalView!=='chat')return; chatTimer = setInterval(() => load().catch(() => {}), 2500);
 }
 async function loadChatMessages() {
   if (!chatId || modalView !== 'chat' || document.hidden) return;
   const id = chatId, data = await api('messages?request=' + id);
   if (id !== chatId || modalView !== 'chat') return;
   const viewer=$('#photo-viewer');if(viewer?.open&&viewer.dataset.chat==='true'&&viewer.dataset.mediaId&&!data.messages.some(m=>String(m.mediaId)===viewer.dataset.mediaId))closePhotoViewer();
-  const box = $('#messages'), old = box.dataset.signature, signature = JSON.stringify(data.messages);
+  const box = $('#messages'), old = box.dataset.signature, signature = JSON.stringify([data.reset,data.messages]);
   if (old === signature) return;
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   box.dataset.signature = signature;
   box.innerHTML = data.messages.length ? data.messages.map(m => `<div class="message ${m.sender === user.id ? 'mine' : ''}">${m.mediaId ? ['ready', 'own'].includes(m.photoState) ? `<button class="chat-photo-button" data-action="view-chat-photo" data-id="${m.mediaId}">${m.photoState === 'own' ? 'Dein Foto ansehen · kostenlos' : 'Foto öffnen · einmal 20 Sek. · kostenlos'}</button>` : `<span class="expired-photo">${m.photoState === 'opened' ? 'Foto bereits geöffnet · nicht erneut verfügbar' : 'Foto abgelaufen'}</span>` : `<span class="message-body" data-user-content>${esc(m.body)}</span>`}<div class="message-meta"><time>${new Date(m.created).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><details class="message-options"><summary aria-label="Nachrichtenoptionen">···</summary><div class="message-options-list">${!m.mediaId ? '<button type="button" class="message-delete-button" data-action="delete-chat-text" data-id="'+m.id+'" data-own="'+(m.sender===user.id?'1':'0')+'">'+(globalThis.fMessageDelete?.label()||'Löschen')+'</button>' : ''}<button data-action="report" data-type="message" data-id="${m.id}" aria-label="Diese Nachricht melden">Melden</button></div></details></div></div>`).join('') : '<div class="empty">Euer Chat ist freigegeben.<br>Schreib etwas oder lade zu einem Spiel ein.</div>';
-  if (atBottom) box.scrollTop = box.scrollHeight;
+  if (!data.messages.length && data.reset) box.innerHTML='<p class="reset-note" role="status">Der Chat wurde zurückgesetzt.</p>';
+  if (atBottom || !old) box.scrollTop = box.scrollHeight;
 }
 
 const chessPieces = {K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
@@ -246,12 +262,21 @@ function renderGameCard(g, catalog, nameOf) {
 
 async function loadChatGames(expand = false) {
   if (!chatId || modalView !== 'chat' || document.hidden) return;
+  if(expand && gamesVisible){
+    gamesVisible=false;
+    const container=$('#chat-games'),button=$('#games-toggle');
+    container.hidden=true;delete container.dataset.version;
+    button.textContent='Spiele öffnen';button.setAttribute('aria-expanded','false');
+    globalThis.dinoLive?.stop();
+    const messages=$('#messages');messages.scrollTop=messages.scrollHeight;
+    return;
+  }
   const request = chatId, data = await api('games?request=' + request);
   if (request !== chatId || modalView !== 'chat') return;
   const container = $('#chat-games'); if (!container) return;
-  if (expand) gamesVisible = !gamesVisible;
+  if (expand) {gamesVisible = true;container.scrollTop=0;}
   const active = data.games.filter(g => ['invited', 'active'].includes(g.status));
-  const button = $('#games-toggle'); if (button) { button.textContent = gamesVisible ? 'Spiele schließen' : active.length ? `Spiele öffnen · ${active.length} offen` : 'Spiele öffnen · Einladung 5 ✳'; button.setAttribute('aria-expanded', String(gamesVisible)); }
+  const button = $('#games-toggle'); if (button) { button.textContent = gamesVisible ? 'Spiele schließen' : active.length ? `Spiele (${active.length})` : 'Spiele öffnen'; button.setAttribute('aria-expanded', String(gamesVisible)); }
   container.hidden = !gamesVisible;
   const shown = gamesForDisplay(data.games);
   // Collapsing only hides the board; server game state is unchanged.
@@ -262,8 +287,8 @@ async function loadChatGames(expand = false) {
   const hasChess=active.some(g=>g.type==='chess'),hasQuick=active.some(g=>g.type!=='chess');
   const available=data.catalog.filter(g=>g.type==='chess'?!hasChess:!hasQuick);
   globalThis.dinoLive?.stop();
-  container.innerHTML = `<p class="form-hint">Erstellen: 5 Beleidigungen. Annehmen: 5 Beleidigungen. Spielzüge sind kostenlos; es gibt keinen Einsatz und keinen Geldgewinn.</p>${gameHTML}${available.length?`<div class="game-picker">${available.map(g=>`<button class="game-choice" data-action="game-create" data-type="${g.type}"><strong>${esc(g.name)}</strong><span>${esc(g.description)}</span><small>Einladen · 5 ✳ ↗</small></button>`).join('')}</div>`:''}`;
-  const dino=shown.find(g=>g.type==='dino-run'&&g.status!=='invited');if(dino)globalThis.dinoLive?.mount($('#dino-stage'),dino,user.id,chatPerson.name,api);
+  container.innerHTML = `<p class="form-hint">Einladen und Annehmen kosten je 5 Beleidigungen. Spielzüge sind kostenlos.</p>${gameHTML}${available.length?`<div class="game-picker">${available.map(g=>`<button class="game-choice" data-action="game-create" data-type="${g.type}">${globalThis.fStudio?.gameDrawing?.(g.type)||''}<strong>${esc(g.name)}</strong><span>${esc(g.description)}</span><small>Einladen · 5 Punkte</small></button>`).join('')}</div>`:''}`;
+  const dino=shown.find(g=>g.type==='dino-run'&&g.status!=='invited');if(dino&&gamesVisible)globalThis.dinoLive?.mount($('#dino-stage'),dino,user.id,chatPerson.name,api);
 }
 async function createChatGame(type) { if(!confirm(globalThis.fTranslate?.('Spiel für 5 Beleidigungen erstellen?')||'Spiel für 5 Beleidigungen erstellen?'))return;await api('game-create', { request: chatId, type,expectedCost:5,sendToken:crypto.randomUUID() });user=(await api('me')).user;updateWallet(); gamesVisible = true; await loadChatGames(); }
 async function sendGameAction(dataset) {
@@ -308,19 +333,34 @@ async function chooseChessSquare(dataset) {
   }finally{delete board.dataset.submitting;await loadChatGames();}
 }
 
+function archiveEntries(data,space) {
+  const cards=data.entries.map(p => `<article class="extra-entry"><span class="post-category">${esc(data.spaces.find(s => s.id === p.space)?.name || p.space)}${p.category?' · '+esc(p.category):''}</span><h3>${esc(p.title)}</h3><small>Von ${esc(p.name)} · ${time(p.created)}</small><p class="extra-text">${esc(p.body)}</p>${p.document ? `<a class="button outline small" href="/api/document?id=${p.document.id}" download>${esc(p.document.original_name)} herunterladen ↗</a>` : ''}<div class="extra-actions"><button class="text-link" data-action="report" data-type="post" data-id="${p.id}">Melden</button>${p.user_id === user.id ? `<button class="text-link" data-action="delete-extra" data-id="${p.id}">Eigenen Beitrag löschen</button>` : ''}</div></article>`).join('');
+  return cards+(data.next?`<button class="button outline full" data-action="extras-more" data-space="${esc(space)}" data-id="${data.next}">Ältere Einträge laden</button>`:'');
+}
+async function moreExtras(button) {
+  const space=button.dataset.space;
+  button.disabled=true;
+  try {
+    const data=await api('extras?space='+encodeURIComponent(space)+'&before='+button.dataset.id);
+    if(!button.isConnected)return;
+    button.insertAdjacentHTML('beforebegin',archiveEntries(data,space));
+    button.remove();
+  } finally { button.disabled=false; }
+}
+
 async function showExtras(space = '') {
   if (!requireUser()) return;
   const data = await api('extras' + (space ? '?space=' + encodeURIComponent(space) : ''));
-  showModal(`<div class="modal-eyebrow">MEHR ALS EIN KONTER</div><h2 id="modal-title">Wissen teilen.</h2><p>Ein kostenloser Platz für Lernmaterialien, Erklärungen und Projekte. Texte und Dokumente bleiben, bis sie gelöscht werden.</p><div class="extras-tabs"><button class="mini-button" data-action="extras-tab" data-space="">Alle</button>${data.spaces.map(s => `<button class="mini-button ${space === s.id ? 'selected' : ''}" data-action="extras-tab" data-space="${s.id}">${esc(s.name)}</button>`).join('')}</div><details class="extra-composer"><summary>＋ Eigenen Beitrag hinzufügen · kostenlos</summary><form id="extra-form"><label class="field" for="extra-space">Bereich</label><select id="extra-space" name="space" required><option value="">Bereich auswählen …</option>${data.spaces.map(s => `<option value="${s.id}" ${space === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><label class="field" for="extra-category">Kategorie</label><select id="extra-category" name="category" required><option value="">Kategorie auswählen …</option>${categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label class="field" for="extra-title">Titel</label><input id="extra-title" name="title" minlength="3" maxlength="100" required><label class="field" for="extra-body">Beschreibung, Erklärung oder Quellcode</label><textarea id="extra-body" name="body" minlength="3" maxlength="8000" rows="5" required></textarea><label class="field" for="extra-file">Dokument oder Code-Datei · freiwillig · maximal 10 MB</label><input id="extra-file" name="file" type="file" accept=".pdf,.txt,.md,.java,.js,.css,.html,.json"><label class="consent"><input name="rights" type="checkbox"><span>Bei einer Datei: Ich habe die Rechte, sie hier zu teilen.</span></label><p class="form-hint">Quellcode wird nur als Text bereitgestellt, nicht ausgeführt. Musik und Videos findest du im Feed unter den entsprechenden Filtern.</p><button class="button dark full">Kostenlos veröffentlichen ↗</button></form></details><div class="extra-entries">${data.entries.map(p => `<article class="extra-entry"><span class="post-category">${esc(data.spaces.find(s => s.id === p.space)?.name || p.space)} · ${esc(p.category)}</span><h3>${esc(p.title)}</h3><small>Von ${esc(p.name)} · ${time(p.created)}</small><p class="extra-text">${esc(p.body)}</p>${p.document ? `<a class="button outline small" href="/api/document?id=${p.document.id}" download>${esc(p.document.original_name)} herunterladen ↗</a>` : ''}<div class="extra-actions"><button class="text-link" data-action="report" data-type="post" data-id="${p.id}">Melden</button>${p.user_id === user.id ? `<button class="text-link" data-action="delete-extra" data-id="${p.id}">Eigenen Beitrag löschen</button>` : ''}</div></article>`).join('') || '<div class="empty"><strong>Noch ganz unbeschrieben.</strong>Teile den ersten Lernzettel oder ein eigenes Projekt.</div>'}</div>`, 'extras');
+  showModal(`<div class="modal-eyebrow">MEHR ALS EIN KONTER</div><h2 id="modal-title">Lernarchiv & Extras</h2><p>Ein kostenloser Platz für Lernmaterialien, Erklärungen und Projekte. Texte und Dokumente bleiben auch bei einem Speicherreset erhalten.</p><div class="extras-tabs"><button class="mini-button" data-action="extras-tab" data-space="">Alle</button>${data.spaces.map(s => `<button class="mini-button ${space === s.id ? 'selected' : ''}" data-action="extras-tab" data-space="${s.id}">${esc(s.name)}</button>`).join('')}</div><details class="extra-composer"><summary>＋ Eigenen Beitrag hinzufügen · kostenlos</summary><form id="extra-form"><label class="field" for="extra-space">Bereich</label><select id="extra-space" name="space" required><option value="">Bereich auswählen …</option>${data.spaces.map(s => `<option value="${s.id}" ${space === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><label class="field" for="extra-category">Kategorie</label><select id="extra-category" name="category"><option value="">Ohne Kategorie</option>${categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label class="field" for="extra-title">Titel</label><input id="extra-title" name="title" minlength="3" maxlength="100" required><label class="field" for="extra-body">Beschreibung, Erklärung oder Quellcode</label><textarea id="extra-body" name="body" minlength="3" maxlength="8000" rows="5" required></textarea><label class="field" for="extra-file">Dokument oder Code-Datei · freiwillig · maximal 10 MB</label><input id="extra-file" name="file" type="file" accept=".pdf,.txt,.md,.java,.js,.css,.html,.json"><label class="consent"><input name="rights" type="checkbox"><span>Bei einer Datei: Ich habe die Rechte, sie hier zu teilen.</span></label><p class="form-hint">Quellcode wird nur als Text bereitgestellt, nicht ausgeführt. Musik und Videos findest du im Feed unter den entsprechenden Filtern.</p><button class="button dark full">Kostenlos veröffentlichen ↗</button></form></details><div class="extra-entries">${archiveEntries(data,space) || '<div class="empty"><strong>Noch ganz unbeschrieben.</strong>Teile den ersten Lernzettel oder ein eigenes Projekt.</div>'}</div>`, 'extras');
 }
 
 async function showAdminReport(id) {
   const data=await api('admin/report?id='+id);
-  showModal(`<div class="modal-eyebrow">GEMELDETER INHALT</div><h2 id="modal-title">Meldung #${id}</h2><p>${esc(data.report.reason||'Ohne zusätzliche Begründung.')}</p>${data.content?`<h3>${esc(data.content.title||data.content.category||'Beitrag')}</h3><p class="extra-text">${esc(data.content.body)}</p>`:''}${data.conversation.map(m=>`<div class="comment-card"><strong>${esc(m.name)}</strong><p>${esc(m.body)}</p><small>${time(m.created)}</small></div>`).join('')}${data.media.map(m=>m.kind==='image'?`<img class="post-media" src="${esc(m.url)}" alt="Gemeldetes Foto">`:m.kind==='video'?`<video class="post-media" controls src="${esc(m.url)}"></video>`:`<audio class="post-media" controls src="${esc(m.url)}"></audio>`).join('')}<p class="form-hint">Bei einer Nutzermeldung ist nur der Chat mit der meldenden Person sichtbar, nicht andere private Gespräche. Medien bleiben höchstens 28 Tage ab Upload verfügbar.</p><button class="button dark full" data-action="admin">Zurück zu den Entscheidungen</button>`,'admin-report');
+  showModal(`<div class="modal-eyebrow">GEMELDETER INHALT</div><h2 id="modal-title">Meldung #${id}</h2><h3 data-user-content>${esc(data.author||'Unbekannt')}</h3><p data-user-content>${esc(data.report.reason||'Ohne zusätzliche Begründung.')}</p>${data.content?`<h3>${esc(data.content.title||data.content.category||'Beitrag')}</h3><p class="extra-text">${esc(data.content.body)}</p>`:''}${data.document?`<a class="text-link" download href="/api/admin/document?id=${id}">${esc(data.document.original_name)}</a>`:''}${(data.posts||[]).map(p=>`<p class="extra-text" data-user-content>${esc(p.body)}</p>`).join('')}${data.conversation.map(m=>`<div class="comment-card"><strong>${esc(m.name)}</strong><p>${esc(m.body)}</p><small>${time(m.created)}</small></div>`).join('')}${data.media.map(m=>m.kind==='image'?`<img class="post-media" loading="lazy" src="${esc(m.url)}" alt="Gemeldetes Foto">`:m.kind==='video'?`<video class="post-media" preload="none" controls src="${esc(m.url)}"></video>`:`<audio class="post-media" preload="none" controls src="${esc(m.url)}"></audio>`).join('')}<p class="form-hint">Der Beleg bleibt bis zur Entscheidung verfügbar. Bei Profilmeldungen ist nur das Gespräch mit der meldenden Person bis zum Meldezeitpunkt enthalten.</p>${decisionForm(data.report)}<button class="button outline full" data-action="admin">Zurück zur Übersicht</button>`,'admin-report');
 }
 
 function showPrivacyDetails() {
-  showModal(`<div class="modal-eyebrow">TRANSPARENT IM TESTBETRIEB</div><h2 id="modal-title">Deine Daten und Inhalte.</h2>${globalThis.fNearby?.privacyHTML()||''}<ul class="rule-list"><li><strong>Was gespeichert wird</strong>Spitzname, gesalzener Passwort-Hash, freiwillige Profilangaben, Beiträge, Fotos, Nachrichten, Bewertungen, virtuelle Buchungen, Spielstände, Meldungen und Blockierungen.</li><li><strong>Profil und Feed</strong>Identitätsangaben sind nur bei deiner aktiven Freigabe für andere angemeldete Personen sichtbar. Feed-Texte können auch ohne Anmeldung sichtbar sein. Private Nachrichten und Chatspiele sind in der App auf die beiden Chatpersonen begrenzt.</li><li><strong>Fotos und Fristen</strong>Feed-Beiträge und Chat-Fotos sind regulär nach sieben Tagen nicht mehr erreichbar. Chat-Fotos kann die empfangende Person einmal für höchstens 20 Sekunden öffnen. Bilddateien bleiben bis zu 28 Tage für die Moderation im aktiven System und werden anschließend im Wartungslauf entfernt. Hosting-Sicherungen können länger bestehen; ihre vollständige Löschung ist hier nicht garantiert.</li><li><strong>Meldungen</strong>Die Moderation kann gemeldete Inhalte prüfen. Bei einer Nutzermeldung ist nur der Chat zwischen meldender und gemeldeter Person freigegeben, nicht andere private Chats. Nachrichten sind nicht Ende-zu-Ende-verschlüsselt; Personen mit direktem Serverzugriff könnten sie technisch lesen.</li><li><strong>Extras und Kontrolle</strong>Texte, Chat-Textnachrichten und Extras-Dokumente haben keine automatische Sieben-Tage-Frist. Eigene Beiträge lassen sich ausblenden/löschen, andere Personen blockieren und Inhalte melden. Eine vollständige Kontolöschung und Passwortwiederherstellung sind noch nicht eingebaut.</li><li><strong>Virtuelle Punkte</strong>Neue öffentliche Fotos kosten beim Hochladen den Kategorienpreis und beim Freischalten einmalig denselben Preis. Die Hälfte jeder Freischaltung erhält die hochladende Person. Chat-Fotos, Kategorien und Chatspiele kosten nichts. Es gibt keine Echtgeldzahlung.</li></ul><p>Verschwindende Fotos verhindern keine Screenshots oder externen Kopien. Verwende im Test keine vertraulichen Inhalte. Betreiberinformationen und das vollständige Sicherungs-/Löschkonzept müssen vor einem breiten öffentlichen Einsatz noch vervollständigt werden.</p>`, 'privacy');
+  showModal(`<div class="modal-eyebrow">TRANSPARENT IM TESTBETRIEB</div><h2 id="modal-title">Deine Daten und Inhalte.</h2>${globalThis.fNearby?.privacyHTML()||''}<ul class="rule-list"><li><strong>Was gespeichert wird</strong>Spitzname, gesalzener Passwort-Hash, freiwillige Profilangaben, Beiträge, Fotos, Nachrichten, Bewertungen, virtuelle Buchungen, Spielstände, Meldungen und Blockierungen.</li><li><strong>Profil und Feed</strong>Identitätsangaben sind nur bei deiner aktiven Freigabe für andere angemeldete Personen sichtbar. Feed-Texte können auch ohne Anmeldung sichtbar sein. Private Nachrichten und Chatspiele sind in der App auf die beiden Chatpersonen begrenzt.</li><li><strong>Speicherbereinigung</strong>Bei vollem Speicher werden der gesamte Feed, Kommentare und alle privaten Nachrichten mit ihren Medien gelöscht. Chatfotos lassen sich von der empfangenden Person einmal für 20 Sekunden öffnen. Die Datei bleibt bis zur Bereinigung gespeichert. Kontakte, Spielstände, Konten, Guthaben und die Inhalte im Lernarchiv und den Extras bleiben erhalten. Sicherungskopien beim Hoster können länger bestehen.</li><li><strong>Meldungen</strong>Die Moderation kann gemeldete Inhalte bis zur Entscheidung einsehen. Das gilt auch nach Löschung oder Reset. Bei Profilmeldungen gehören die öffentlichen Beiträge und das gemeinsame Gespräch bis zur Meldung dazu. Private Nachrichten sind nicht Ende-zu-Ende verschlüsselt.</li><li><strong>Deine Kontrolle</strong>Du kannst Inhalte melden, eigene Beiträge löschen, Nachrichten ausblenden und Personen blockieren.</li><li><strong>Virtuelle Punkte</strong>Öffentliche Fotos kosten beim Hochladen und beim ersten Freischalten den Kategorienpreis. Die Hälfte jeder Freischaltung erhält die hochladende Person. Im Chat kosten Texte 5, Fotos 20, Spieleinladungen und deren Annahme je 5 Beleidigungen. Es gibt keine Echtgeldzahlung.</li></ul><p>Verschwindende Fotos verhindern keine Screenshots oder externen Kopien. Verwende im Test keine vertraulichen Inhalte. Betreiberinformationen und das vollständige Sicherungs-/Löschkonzept müssen vor einem breiten öffentlichen Einsatz noch vervollständigt werden.</p>`, 'privacy');
 }
 
 document.addEventListener('submit', async e => {

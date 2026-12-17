@@ -8,7 +8,6 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {initialChessState} from './chess.mjs';
 import vm from 'node:vm';
-import {createResetService} from './reset-service.mjs';
 
 async function app(t){
  const dir=mkdtempSync(path.join(tmpdir(),'f-reset-test-'));
@@ -32,7 +31,7 @@ async function app(t){
  return {dir,base,db,run,one,all,owner,reporter,third,admin,post,media,report,call,upload,stream,errors:()=>errors};
 }
 
-test('99.9% stays intact; capacity clears old feed, preserves latest 100 and evidence, chat, games and documents',async t=>{
+test('99.9% stays intact; capacity clears all feed and chat content, including newest 100; contacts, games, archive and pending evidence survive',async t=>{
  const h=await app(t),{run,one,all,media,post,report,owner,reporter,third}=h;
  const picture=media(94800),video=media(300,{kind:'video'}),music=media(300,{kind:'audio'});
  const evidence=media(300);report('post',evidence.pid);
@@ -53,7 +52,8 @@ test('99.9% stays intact; capacity clears old feed, preserves latest 100 and evi
  run('INSERT INTO messages(request_id,sender,body,created) VALUES(?,?,?,?)',rid,owner.id,'Dauerhafter Testtext',Date.now());
  const permanent=post(owner.id,'lernarchiv');
  const categoryBefore=one('SELECT COUNT(*) AS n FROM categories').n;
- // 82,500 media bytes + 1,900 permanent document bytes = 84,400.
+ run('INSERT INTO reactions VALUES(?,?,?,?,?,?)',reporter.id,'post',picture.pid,owner.id,1,Date.now());
+ const initial=(await h.call('me')).data.user.balance;
  const docFile=path.join(h.dir,'documents','permanent.txt');writeFileSync(docFile,'x'.repeat(1900));
  run('INSERT INTO documents(post_id,file_name,original_name,mime,bytes) VALUES(?,?,?,?,?)',permanent,'permanent.txt','test.txt','text/plain',1900);
  const used=one('SELECT SUM(bytes) AS n FROM media WHERE removed=0').n+1900;assert.equal(used,99400);
@@ -66,16 +66,28 @@ test('99.9% stays intact; capacity clears old feed, preserves latest 100 and evi
  assert.equal(one('SELECT COUNT(*) AS n FROM reset_events').n,0);
  assert.equal(existsSync(picture.file),true);
  const result=await h.upload(100);assert.equal(result.status,201,JSON.stringify(result));
- const newest=all("SELECT id,deleted FROM posts WHERE space='feed' ORDER BY created DESC,id DESC LIMIT 100");assert.equal(newest.length,100);assert.ok(newest.every(p=>p.deleted===0));
- assert.equal(one('SELECT deleted FROM posts WHERE id=?',latest[0]).deleted,1);assert.equal(one('SELECT deleted FROM posts WHERE id=?',latest[1]).deleted,1);
+ assert.equal(one("SELECT COUNT(*) AS n FROM posts WHERE space='feed'").n,0);
+ assert.equal(one('SELECT COUNT(*) AS n FROM messages').n,0);
+ assert.equal(one('SELECT COUNT(*) AS n FROM comments WHERE id=?',comment).n,0);
+ assert.equal((await h.call('me')).data.user.balance,initial);
+ assert.equal(one('SELECT COUNT(*) AS n FROM reactions WHERE target_id=?',picture.pid).n,0);
  const [ae,be]=await Promise.all([a.wait('feed-reset'),b.wait('feed-reset')]);assert.deepEqual(ae,be);assert.equal(ae.startAt-ae.created,3000);assert.equal(ae.ends-ae.startAt,136000);
  for(const item of [picture,video,music]){assert.equal(existsSync(item.file),false);assert.equal(one('SELECT removed FROM media WHERE id=?',item.id).removed,1);}
- for(const item of [evidence,direct,commented,protectedChat,reportedMessage,ordinaryChat,unrelatedChat]){assert.equal(existsSync(item.file),true);assert.equal(one('SELECT removed FROM media WHERE id=?',item.id).removed,0);}
- for(const pid of [evidence.pid,direct.pid,commented.pid,reportedUserPost,permanent,...latest.slice(2)])assert.equal(one('SELECT deleted FROM posts WHERE id=?',pid).deleted,0);
- assert.equal(existsSync(docFile),true);assert.equal(one('SELECT COUNT(*) AS n FROM categories').n,categoryBefore);
- assert.equal(one("SELECT COUNT(*) AS n FROM messages WHERE body='Dauerhafter Testtext'").n,1);
- assert.equal((await h.call('feed')).data.posts.some(p=>p.id===picture.pid),false);
+ for(const item of [evidence,direct,commented,protectedChat,reportedMessage]){
+   assert.equal(existsSync(item.file),true);
+   assert.equal(one('SELECT removed FROM media WHERE id=?',item.id).removed,1);
+   assert.equal((await fetch(h.base+'/media/'+item.id,{headers:{Cookie:owner.cookie}})).status,410);
+ }
+ for(const item of [ordinaryChat,unrelatedChat])assert.equal(existsSync(item.file),false);
+ assert.equal(one('SELECT deleted FROM posts WHERE id=?',permanent).deleted,0);
+ assert.equal(readFileSync(docFile,'utf8'),'x'.repeat(1900));
+ assert.equal(one('SELECT COUNT(*) AS n FROM categories').n,categoryBefore);
+ assert.deepEqual((await h.call('messages?request='+rid)).data,{messages:[],reset:ae.id});
+ const feed=(await h.call('feed')).data;
+ assert.equal(feed.posts.length,0);assert.equal(feed.reset,ae.id);
  assert.equal((await h.call('event')).data.event,null);
+ assert.equal((await h.upload(100)).status,409);
+ assert.equal((await h.call('post',owner,JSON.stringify({body:'Noch im Film'}))).status,409);
  const late=await h.stream();await h.call('feed');assert.equal((await late.wait('feed-reset')).id,ae.id);
  assert.equal(offline.events.some(e=>e.name==='feed-reset'),false);
  const detail=(await h.call('admin/report?id='+one("SELECT id FROM reports WHERE target_type='post'").id,h.admin)).data;
@@ -84,20 +96,37 @@ test('99.9% stays intact; capacity clears old feed, preserves latest 100 and evi
  assert.equal(one('SELECT COUNT(*) AS n FROM reset_events').n,1);
  assert.equal(one('SELECT COUNT(*) AS n FROM users WHERE demo=0').n,4);
  assert.equal(one('SELECT state FROM chat_games WHERE id=?',gid).state,gameState);
- // Retention still ends for reported media; resetting does not extend its deadline.
- run('UPDATE media SET expires=? WHERE id IN(?,?)',Date.now()-1,evidence.id,protectedChat.id);
+ run('UPDATE media SET expires=0 WHERE id IN(?,?)',evidence.id,protectedChat.id);
+ run('UPDATE reset_events SET ends=0 WHERE id=?',ae.id);
  assert.equal((await h.upload(100)).status,201);
- assert.equal(existsSync(evidence.file),false);assert.equal(existsSync(protectedChat.file),false);
+ const newPost=(await h.call('feed')).data.posts[0];
+ assert.ok(newPost.id>latest.at(-1));assert.equal(existsSync(evidence.file),true);
+ assert.equal((await h.call('admin/action',h.admin,JSON.stringify({report:detail.report.id,action:'delete'}))).status,200);
+ assert.equal(existsSync(evidence.file),false);assert.equal(existsSync(protectedChat.file),true);
+ assert.equal((await h.call('admin/report?id='+detail.report.id,h.admin)).status,404);
+ assert.equal((await fetch(h.base+detail.media[0].url,{headers:{Cookie:h.admin.cookie}})).status,403);
+ const caseId=one("SELECT id FROM reports WHERE target_type='comment'").id;
+ const snapshot=(await h.call('admin/report?id='+caseId,h.admin)).data;
+ assert.equal(snapshot.content.body,'Testkommentar');
+ assert.equal((await h.call('admin/action',h.admin,JSON.stringify({report:caseId,action:'warn'}))).status,200);
+ assert.equal(one('SELECT user_id FROM moderation_notices WHERE report_id=?',caseId).user_id,owner.id);
  assert.equal(one('SELECT COUNT(*) AS n FROM reset_events').n,1);
  assert.doesNotMatch(h.errors(),/Speicherbereinigung fehlgeschlagen/);
 });
 
-test('Protected files alone cannot trigger repeated events',()=>{
- const events=[],removed=[],rows=[{id:1,post_id:10,bytes:900,expires:28000}];let clock=0;
- const deps={now:()=>clock,cleanupExpired(){for(const m of rows)if(!m.removed&&m.expires<=clock){m.removed=1;removed.push(m.id);}},storageInfo:()=>({total:1000,used:rows.filter(m=>!m.removed).reduce((a,m)=>a+m.bytes,0)}),reportAllowsMedia:()=>true,removeMedia:m=>{m.removed=1;removed.push(m.id);},transact:fn=>fn(),all(q){if(q.includes('FROM reports'))return [{target_type:'media',target_id:1}];if(q.includes('FROM media'))return rows.filter(m=>!m.removed);return [];},one:()=>null,run(q){if(q.startsWith('INSERT INTO reset_events'))events.push(q);return {lastInsertRowid:events.length};}};
- const service=createResetService(deps);
- assert.equal(service.check(),null);clock=20000;assert.equal(service.check(),null);assert.equal(events.length,0);assert.deepEqual(removed,[]);
- clock=28001;service.check();assert.deepEqual(removed,[1]);assert.equal(events.length,0);
+test('Protected files alone cannot trigger repeated events or overcommit storage',async t=>{
+ const h=await app(t);
+ const pid=h.post(h.owner.id,'lernarchiv');
+ const file=path.join(h.dir,'documents','archive.txt');writeFileSync(file,'x'.repeat(100000));
+ h.run('INSERT INTO documents(post_id,file_name,original_name,mime,bytes) VALUES(?,?,?,?,?)',pid,'archive.txt','archive.txt','text/plain',100000);
+ assert.equal((await h.upload(100)).status,507);
+ h.run('UPDATE reset_events SET ends=0');
+ assert.equal((await h.upload(100)).status,507);
+ assert.equal(h.one('SELECT COUNT(*) AS n FROM reset_events').n,1);
+ assert.equal((await h.call('post',h.owner,JSON.stringify({body:'Bei vollem Archiv keinen Beitrag verlieren.'}))).status,507);
+ assert.equal(h.one('SELECT COUNT(*) AS n FROM reset_events').n,1);
+ assert.equal(existsSync(file),true);
+ assert.equal((await h.call('extras?space=lernarchiv')).data.entries[0].id,pid);
 });
 
 test('Animation follows source timing, uses final title, excludes credits; live client never plays history',()=>{

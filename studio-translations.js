@@ -3,3 +3,55 @@ Object.assign(globalThis.F_TRANSLATIONS??={},{"DEIN REVIER":["YOUR SPACE","ТВ�
 Object.assign(globalThis.F_TRANSLATIONS,{'Foto entfernen':['Remove photo','Убрать фото','Прибрати фото'],'Die beiden Spuren sind mit euren Namen beschriftet.':['The two lanes are labelled with your names.','Обе дорожки подписаны вашими именами.','Обидві доріжки підписані вашими іменами.']});
 
 Object.assign(globalThis.F_TRANSLATIONS,{"Lernarchiv & Extras": ["Learning archive & extras", "Учебный архив и другое", "Навчальний архів та інше"], "Belohnungen & Verlauf": ["Rewards & history", "Награды и история", "Нагороди та історія"], "Belohnungen abholen · 300 ✳": ["Collect rewards · 300 ✳", "Забрать награду · 300 ✳", "Отримати нагороду · 300 ✳"], "Heute bereits 300 abgeholt ✓": ["Already collected 300 today ✓", "Сегодня уже получено 300 ✓", "Сьогодні вже отримано 300 ✓"], "Verlauf": ["History", "История", "Історія"], "Einmal täglich · Zeitzone Berlin.": ["Once daily · Berlin time zone.", "Раз в день · часовой пояс Берлина.", "Раз на день · часовий пояс Берліна."], "Ohne Kategorie · nur Text": ["No category · text only", "Без категории · только текст", "Без категорії · лише текст"], "Spiele schließen": ["Hide games", "Свернуть игры", "Згорнути ігри"], "Spiele öffnen · Einladung 5 ✳": ["Open games · invitation 5 ✳", "Открыть игры · приглашение 5 ✳", "Відкрити ігри · запрошення 5 ✳"], "Nachrichtenoptionen": ["Message options", "Действия с сообщением", "Дії з повідомленням"], "Mehrfach sichtbar · bis zur Löschung oder Speicherbereinigung": ["View repeatedly · until deletion or storage cleanup", "Повторный просмотр · до удаления или очистки хранилища", "Повторний перегляд · до видалення або очищення сховища"]});
+
+Object.assign(globalThis.F_TRANSLATIONS,{
+'Der Feed wurde zurückgesetzt.':['The feed was reset.','Лента очищена.','Стрічку очищено.'],
+'Der Chat wurde zurückgesetzt.':['This chat was reset.','Чат очищен.','Чат очищено.'],
+'Ohne Kategorie':['No category','Без категории','Без категорії'],
+'Kategorie wählen':['Choose a category','Выбрать категорию','Вибрати категорію'],
+'Wähle eine Kategorie für dein Bild oder Video.':['Select a category for your photo or video.','Выберите категорию для фото или видео.','Виберіть категорію для фото чи відео.'],
+'Posten':['Post','Опубликовать','Опублікувати'],
+'Ansehen und bearbeiten':['Review and decide','Проверить и решить','Перевірити й вирішити'],
+'Entscheidung speichern':['Save decision','Сохранить решение','Зберегти рішення'],
+'Zurück zur Übersicht':['Back to overview','К обзору','До огляду'],
+'Willkommen bei Feindschaft':['Welcome to Feindschaft','Добро пожаловать в Feindschaft','Вітаємо у Feindschaft'],
+'Lies im Feed mit oder melde dich an, um zu schreiben und zu spielen.':['Browse the feed or sign in to post and play.','Читайте ленту или войдите, чтобы писать и играть.','Читайте стрічку або увійдіть, щоб писати та грати.'],
+'Was gibt’s Neues?':['What’s new?','Что нового?','Що нового?'],
+'Beitrag schreiben':['New post','Новая запись','Новий допис'],
+'Nachricht':['Message','Сообщение','Повідомлення'],
+'Spiele öffnen':['Open games','Открыть игры','Відкрити ігри'],
+'Spiele schließen':['Close games','Закрыть игры','Закрити ігри'],
+'Text 5 · Foto 20 · Lesen kostenlos':['Text 5 · Photo 20 · Free to read','Текст 5 · Фото 20 · Чтение бесплатно','Текст 5 · Фото 20 · Читання безкоштовне'],
+'Rekord teilen':['Share record','Поделиться рекордом','Поділитися рекордом'],
+'Beispielprofile sind gekennzeichnet.':['Sample profiles are labelled.','Примеры профилей помечены.','Зразки профілів позначено.'],
+'Im Chat spielen · 5 Punkte':['Play in chat · 5 points','Играть в чате · 5 баллов','Грати в чаті · 5 балів'],
+'Einladen · 5 Punkte':['Invite · 5 points','Пригласить · 5 баллов','Запросити · 5 балів']
+});
+
+Object.assign(globalThis.F_TRANSLATIONS,{
+'Erfolg teilen':['Share achievement','Поделиться достижением','Поділитися досягненням'],
+'Auszeichnung':['Achievement','Достижение','Досягнення'],
+'Die Karte enthält deinen Namen und den Link zu Feindschaft.':['The card includes your name and a link to Feindschaft.','На карточке указаны имя и ссылка на Feindschaft.','На картці є ім’я та посилання на Feindschaft.'],
+'Welche Farben magst du?':['Which colours do you like?','Какие цвета вам нравятся?','Які кольори вам подобаються?'],
+'Du kannst die Farben später jederzeit ändern.':['You can change the colours at any time.','Цвета можно изменить в любое время.','Кольори можна змінити будь-коли.'],
+'Einladen und Annehmen kosten je 5 Beleidigungen. Spielzüge sind kostenlos.':['Inviting and accepting each cost 5 points. Moves are free.','Приглашение и принятие стоят по 5 баллов. Ходы бесплатны.','Запрошення та прийняття коштують по 5 балів. Ходи безкоштовні.'],
+'Hochladen ist kostenlos. Bitte bestätige die Dateirechte.':['Uploading is free. Please confirm your rights to the file.','Загрузка бесплатна. Подтвердите права на файл.','Завантаження безкоштовне. Підтвердьте права на файл.'],
+'Der Speicher wird gerade geleert. Bitte versuche es nach dem Film erneut.':['Storage is being cleared. Try again after the film.','Идёт очистка. Повторите после видео.','Триває очищення. Спробуйте після відео.']
+});
+Object.assign(globalThis.F_TRANSLATIONS,{
+'Ältere Einträge laden':['Load older entries','Загрузить предыдущие записи','Завантажити попередні записи'],
+'Speicher geleert. Bitte sende das Foto nach dem Film erneut.':['Storage cleared. Send the photo again after the video.','Хранилище очищено. Отправьте фото ещё раз после видео.','Сховище очищено. Надішліть фото ще раз після відео.'],
+'Speicher geleert. Bitte poste den Beitrag nach dem Film erneut.':['Storage cleared. Post again after the video.','Хранилище очищено. Опубликуйте запись ещё раз после видео.','Сховище очищено. Опублікуйте допис ще раз після відео.'],
+'Foto beim Speicherreset erstattet':['Photo refunded after reset','Возврат за фото после сброса','Повернення за фото після скидання'],
+'Ein Foto ist für die andere Person einmal 20 Sekunden sichtbar. Nachrichten und Fotos werden bei vollem Speicher zurückgesetzt. Offene Meldungen bleiben bis zur Entscheidung bei der Moderation.':['A photo can be viewed once for 20 seconds. Messages and photos are cleared when storage fills up. Pending reports stay with the moderators until a decision is made.','Фото можно посмотреть один раз в течение 20 секунд. При заполнении хранилища сообщения и фото удаляются. Открытые жалобы остаются у модераторов до принятия решения.','Фото можна переглянути один раз протягом 20 секунд. Коли сховище заповниться, повідомлення та фото буде видалено. Відкриті скарги залишаться в модераторів до ухвалення рішення.'],
+'Ein kostenloser Platz für Lernmaterialien, Erklärungen und Projekte. Texte und Dokumente bleiben auch bei einem Speicherreset erhalten.':['Share study notes, explanations and projects for free. Text and documents survive a storage reset.','Учебные материалы, объяснения и проекты можно размещать бесплатно. Тексты и документы сохраняются при сбросе хранилища.','Навчальні матеріали, пояснення й проєкти можна розміщувати безкоштовно. Тексти та документи зберігаються під час скидання сховища.'],
+'Der Speicher ist voll. Bitte versuche es später erneut. Es wurde nichts abgebucht.':['Storage is full. Try again later. No points were charged.','Хранилище заполнено. Попробуйте позже. Баллы не списаны.','Сховище заповнене. Спробуйте пізніше. Бали не списано.'],
+'Belohnungen abholen · 300 ✳':['Claim rewards · 300 ✳','Забрать награду · 300 ✳','Забрати нагороду · 300 ✳'],
+'Heute bereits 300 abgeholt ✓':['Claimed 300 today ✓','Сегодня уже получено 300 ✓','Сьогодні вже отримано 300 ✓'],
+'Guthaben und Belohnungen':['Balance and rewards','Баланс и награды','Баланс і нагороди']
+});
+
+Object.assign(globalThis.F_TRANSLATIONS,{
+'Thema wählen':['Select topic','Выбрать тему','Вибрати тему'],
+'Feed nach Thema filtern':['Filter feed by topic','Лента по темам','Стрічка за темою']
+});

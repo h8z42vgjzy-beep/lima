@@ -48,7 +48,6 @@ export function createStudio({db,one,all,run,transact,now,blocked,activity}) {
   }
   if(!one('SELECT 1 FROM studio_schema WHERE version=11')) {
     transact(()=>{for(const g of all("SELECT * FROM chat_games WHERE status='finished'"))recordGame(g);
-      run('UPDATE posts SET expires=created+? WHERE deleted=0 AND expires-created BETWEEN ? AND ?',28*86400000,7*86400000-100,7*86400000+100);
       run('INSERT INTO studio_schema VALUES(11,?)',now());});
   }
   const preferences=uid=>({leaderboard:false,onboarding_step:0,onboarding_done:false,sound:false,haptics:false,

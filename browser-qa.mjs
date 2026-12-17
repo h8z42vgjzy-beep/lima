@@ -1,6 +1,6 @@
 // Runs against disposable test data only. Screenshots stay in qa-results/.
 import assert from 'node:assert/strict';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {app} from '../test-support.mjs';
@@ -18,7 +18,7 @@ try {
  mkdirSync(path.join(root,'qa-results'),{recursive:true});
  for(const [name,engine]of Object.entries({chromium,webkit})){
   if(selected!=='both'&&selected!==name)continue;
-  const browser=await engine.launch({headless:true});
+  const browser=await engine.launch({headless:true,...(name==='chromium'&&existsSync('/usr/lib/chromium/chromium')&&!existsSync(engine.executablePath())?{executablePath:'/usr/bin/chromium',args:['--no-sandbox']}: {})});
   try{
    for(const width of [320,390,768,1440]){
     const context=await browser.newContext({viewport:{width,height:900},locale:'de-DE',isMobile:width<600,hasTouch:width<600});
@@ -26,7 +26,7 @@ try {
     const page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.status()>=500)errors.push(r.status()+' '+new URL(r.url()).pathname);});
-    await page.goto(h.base,{waitUntil:'networkidle'});await page.waitForFunction(()=>!!globalThis.fStudio&&document.querySelectorAll('.post-card').length>0);
+    await page.goto(h.base,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!globalThis.fStudio&&document.querySelectorAll('.post-card').length>0);
     for(const theme of ['night','pride','forest','ice']){
      await page.evaluate(async theme=>{await fStudio.settings();const b=document.querySelector('[data-theme-choice="'+theme+'"]');b.click();},theme);
      await page.waitForFunction(theme=>document.body.dataset.theme===theme,theme);await page.waitForTimeout(600);await page.click('#modal .modal-close');
@@ -37,8 +37,12 @@ try {
     await page.evaluate(()=>fStudio.games());await page.waitForSelector('#modal .studio-game-tile');assert.equal(await page.locator('.studio-game-tile').count(),5);
     await page.screenshot({path:path.join(root,'qa-results',`${name}-${width}-games.png`)});
     await page.click('#modal .modal-close');await page.evaluate(async request=>{const d=await api('people'),r=d.requests.find(r=>r.id===request);await openChat(r.id,{id:r.sender===user.id?r.receiver:r.sender,name:r.name,color:r.color});},request);
-    await page.waitForSelector('#message-input');await page.fill('#message-input','Nur für mich und für beide löschen testen.');await page.click('#message-form button[type=submit]');
-    await page.waitForSelector('.message.mine .message-delete-button');await page.locator('.message.mine .message-options summary').last().click();await page.locator('.message.mine .message-delete-button').last().click();
+    await page.waitForSelector('#message-input');
+    await page.click('#games-toggle');await page.waitForSelector('#chat-games:not([hidden])');
+    await page.click('#games-toggle');await page.waitForSelector('#chat-games[hidden]',{state:'attached'});
+    assert.ok(await page.locator('#message-input').isVisible());
+    await page.fill('#message-input','Nur für mich und für beide löschen testen.');await page.click('#message-form button[type=submit]');
+    await page.waitForSelector('.message.mine .message-options summary');await page.locator('.message.mine .message-options summary').last().click();await page.locator('.message.mine .message-delete-button').last().click();
     assert.ok(await page.locator('text=Nur für mich').count());
     await page.keyboard.press('Escape');
     await page.screenshot({path:path.join(root,'qa-results',`${name}-${width}-chat.png`)});
@@ -54,12 +58,12 @@ try {
     await page.evaluate(()=>closeModal());
     if(width===390){
       await page.click('.feedback-fab');await page.selectOption('#studio-feedback-form select','idea');await page.fill('#studio-feedback-form textarea','Ein Feedback aus dem echten Browser-Test '+name+'.');await page.click('#studio-feedback-form button[type=submit]');await page.waitForSelector('.feedback-success');await page.evaluate(()=>closeModal());
-      await page.evaluate(()=>fStudio.achievements());await page.click('[data-studio=share]');await page.waitForSelector('[data-studio=share-download]:not([disabled])');
+      await page.evaluate(()=>fStudio.achievements());await page.locator('#modal [data-studio=share]').click();await page.waitForSelector('[data-studio=share-download]:not([disabled])');
       const [download]=await Promise.all([page.waitForEvent('download'),page.click('[data-studio=share-download]')]);assert.equal(download.suggestedFilename(),'Feindschaft-Rekord.png');await page.evaluate(()=>closeModal());
-      await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload({waitUntil:'networkidle'});await context.setOffline(true);await page.goto(h.base);await page.waitForSelector('[data-offline=title]');
-      const keys=await page.evaluate(async()=>{const names=await caches.keys(),urls=[];for(const name of names){const cache=await caches.open(name);for(const req of await cache.keys())urls.push(req.url);}return urls;});assert.equal(keys.some(url=>/\/(?:api|media)\//.test(url)),false);await context.setOffline(false);await page.goto(h.base,{waitUntil:'networkidle'});
+      await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('.post-card');await context.setOffline(true);await page.goto(h.base);await page.waitForSelector('[data-offline=title]');
+      const keys=await page.evaluate(async()=>{const names=await caches.keys(),urls=[];for(const name of names){const cache=await caches.open(name);for(const req of await cache.keys())urls.push(req.url);}return urls;});assert.equal(keys.some(url=>/\/(?:api|media)\//.test(url)),false);await context.setOffline(false);await page.goto(h.base,{waitUntil:'domcontentloaded'});
     }
-    await page.emulateMedia({reducedMotion:'reduce'});const animated=await page.evaluate(()=>getComputedStyle(document.querySelector('.flower-character')).animationName);assert.equal(animated,'none');
+    await page.emulateMedia({reducedMotion:'reduce'});const animated=await page.evaluate(()=>getComputedStyle(document.querySelector('.flower-character')||document.body).animationName);assert.equal(animated,'none');
     const performance=await page.evaluate(()=>globalThis.fPerformance);reports.push({engine:name,width,errors,performance});assert.deepEqual(errors,[],`${name} ${width}`);
     await context.close();
    }

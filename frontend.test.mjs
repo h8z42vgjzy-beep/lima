@@ -23,6 +23,10 @@ test('UI logic: no preselected category, choice preserved until submission, pric
   assert.equal(h.element('#post-category').required,true);
   assert.match(h.element('#upload-price').textContent,/hochladen: 7 Beleidigungen/);assert.match(h.element('#upload-price').textContent,/3,5/);
   h.element('#post-category').value='';h.run('updateUploadPrice()');assert.match(h.element('#upload-price').textContent,/Wähle eine Kategorie/);
+  for(const name of ['song.mp3','audio.m4a','test.ogg','lied.WAV','movie.mp4','film.webm']){
+    h.element('#post-file').files=[{name}]; h.run('updateUploadPrice()');
+    assert.equal(h.element('#post-category').required,/mp4|webm/.test(name));
+  }
 });
 
 test('UI logic: unlocked and owned photos render images, never a second buy button',async()=>{
