@@ -218,13 +218,16 @@ for(const [name,mime] of [['manifest.webmanifest','application/manifest+json'],[
 staticFiles['/reset-film.mp4']=['reset-film.mp4','video/mp4'];
 staticFiles['/reset-soundtrack.mp3']=['reset-soundtrack.mp3','audio/mpeg'];
 const assetCache=new Map();
-for(const name of ['offline.js','studio.js','media-client.js','design-system.css','theme-boot.js','studio-translations.js'])staticFiles['/'+name]=[name,name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'];
+for(const name of ['motion.js','offline.js','studio.js','media-client.js','design-system.css','theme-boot.js','studio-translations.js'])staticFiles['/'+name]=[name,name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'];
 for(const name of ['night','pride','forest','ice'])staticFiles['/art/'+name+'.webp']=['art/'+name+'.webp','image/webp'];
 for(const name of ['night','pride','forest','ice','dino','chess','arcade'])staticFiles['/art/'+name+'.svg']=['art/'+name+'.svg','image/svg+xml'];
-// V13's worker matches by pathname even if ?v=14 is present. Distinct
+// Older service workers cache assets by path, ignoring query strings. Distinct
 // public asset paths keep the new markup, event handlers and styles together.
 for(const name of ['app.js','features.js','design-system.css','media-client.js','studio-translations.js','i18n.js']){
   staticFiles['/v14/'+name]=staticFiles['/'+name];
+}
+for(const name of ['motion.js','i18n.js', 'translations.js', 'studio-translations.js', 'features.js', 'app.js', 'studio.js', 'media-client.js', 'design-system.css', 'activity-ui.js', 'theme-boot.js', 'dino-client.js', 'discovery-effects.js']){
+  staticFiles['/v15/'+name]=staticFiles['/'+name];
 }
 // MESSAGE-DELETE-1
 checkStorage();
@@ -262,7 +265,7 @@ const server=http.createServer(async(req,res)=>{
     const route=url.pathname.slice(5);
     if(req.method==='GET'){
       if(route==='chat-repair-status')return send(200,{active:true,repair:'chat-repair-2',version:2});
-      if(route==='design-status')return send(200,{active:true,version:'feindschaft-14',schema:14,themes:['night','pride','forest','ice'],features:['achievements','leaderboards','feedback','onboarding','dashboard','message-delete','chat-repair','media-optimization','photo-reports','file-uploads'],location:false});
+      if(route==='design-status')return send(200,{active:true,version:'feindschaft-15',schema:15,themes:['night','pride','forest','ice'],features:['achievements','leaderboards','feedback','onboarding','dashboard','message-delete','chat-repair','media-optimization','photo-reports','file-uploads','localized-interface','animated-themes'],location:false});
       if(route==='message-delete-status')return send(200,{active:true,version:'message-delete-1'});
       if(route==='me')return send(200,{user:safeUser(user)});
       if(route==='feed')return send(200,{reset:resetService.latest(),posts:feedRows(user?.id||0),members:one('SELECT COUNT(*) AS n FROM users WHERE demo=0').n});

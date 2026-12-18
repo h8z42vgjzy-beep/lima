@@ -180,8 +180,8 @@ test('V14 / old profile report without a snapshot excludes photos added later',a
 test('V14 / the current page bypasses stale installed V13 scripts and CSS',async t=>{
   const h=await app(t);
   const page=await (await h.anon.raw('/')).text();
-  const links=[...page.matchAll(/(?:src|href)="(\/v14\/[^"]+)"/g)].map(m=>m[1]);
-  assert.ok(links.includes('/v14/features.js')&&links.includes('/v14/app.js')&&links.includes('/v14/design-system.css'));
+  const links=[...page.matchAll(/(?:src|href)="(\/v15\/[^"]+)"/g)].map(m=>m[1]);
+  assert.ok(links.includes('/v15/features.js')&&links.includes('/v15/app.js')&&links.includes('/v15/design-system.css'));
   const worker=await (await h.anon.raw('/sw.js')).text();
   for(const url of links){
     const res=await h.anon.raw(url);
@@ -189,7 +189,7 @@ test('V14 / the current page bypasses stale installed V13 scripts and CSS',async
     assert.equal(await res.text(),readFileSync('public/'+path.basename(url),'utf8'));
     assert.ok(worker.includes("'"+url+"'"),url);
   }
-  assert.equal((await h.anon.raw('/v14/server.mjs')).status,404);
+  assert.equal((await h.anon.raw('/v15/server.mjs')).status,404);
 });
 
 test('V14 / legacy photo already held by a case remains readable across upgrade after reset',async t=>{

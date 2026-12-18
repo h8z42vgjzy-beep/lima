@@ -1,3 +1,28 @@
+# Prüfbericht für Feindschaft V15
+
+Die Tests liefen lokal mit getrennten Testkonten und temporären Datenbanken. Die produktive Website und ihre Daten blieben unverändert.
+
+## Automatisierte Tests
+
+`npm run check` prüfte die Syntax von 57 JavaScript-Modulen. Von 109 Tests in `npm test` bestanden 109. Kein Test wurde übersprungen. Die vier zusätzlichen Tests in `v15.test.mjs` prüfen Sprachwechsel und Wörterbuch, Preise und Zeiten, den Vorrang der systemweiten Bewegungsreduktion sowie die getrennte Speicherung der Einstellungen je Konto.
+
+## Oberfläche in WebKitGTK
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Russisch → Deutsch → Ukrainisch → Englisch → Russisch | Eingabehinweis und Oberfläche wechselten. Entwurf und ausgewählte Kategorie blieben bestehen. |
+| Russische Oberfläche | Feed, Preise, Spiele, Archiv, Einstellungen und Moderationsansicht wurden mit Beispieldaten geprüft. Echte Freitexte bleiben im Original. |
+| Alle vier Farbwelten | In der sichtbaren Szene änderte sich die Position animierter Elemente zwischen zwei Messzeitpunkten. Auch die Vorschau und das Auslösen eines Effekts wurden geprüft. |
+| Schalter | Das Ausschalten stoppte die Bewegung. Nach einem Neuladen blieb sie aus und ließ sich wieder einschalten. |
+| Kleine Fenster | Der Feed passte bei 320, 375 und 430 CSS-Pixeln in die verfügbare Breite. |
+| Separate HTML-Vorschau | Sprachwahl, Bewegung an und aus sowie das Vergrößern eines gemeldeten Fotos funktionierten mit lokalen Beispieldaten. |
+
+Verwendet wurden Node.js 24.24.0, Sharp 0.35.6 und das systemweite FFmpeg. Das Projekt selbst gibt Sharp 0.35.5 und `ffmpeg-static` vor. Ein frischer Download der Abhängigkeiten, Safari auf einem echten iPhone und die Veröffentlichung auf dem Server gehörten nicht zum Test. Die Kontrolle der Übersetzungen umfasste ausgewählte Dialoge und die Vollständigkeit des Wörterbuchs. Sie ist keine sprachliche Einzelabnahme jeder möglichen Servermeldung.
+
+---
+
+Die folgenden Prüfungen dokumentieren den vorherigen Stand.
+
 # Prüfbericht für Feindschaft V14
 
 Die Prüfungen liefen lokal mit Testkonten und eigenen temporären SQLite-Datenbanken. Die produktive Website wurde weder geändert noch zurückgesetzt.

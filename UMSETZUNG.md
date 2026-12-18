@@ -1,3 +1,28 @@
+# Was sich in Feindschaft V15 ändert
+
+## Sprache
+
+Die Sprachwahl wird beim Wechsel direkt angewendet und im Konto gespeichert. Das Wörterbuch enthält 1.014 Einträge mit englischer, russischer und ukrainischer Fassung. Zusätzliche Regeln setzen Angaben wie Preise, Zeiten und Spielstatus zusammen. Der Sprachwechsel lässt Entwürfe und die interne Auswahl der Kategorie bestehen. Die App übersetzt auch die fest eingebauten Beispiele. Namen, selbst verfasste Nachrichten und Beiträge, Dateinamen und Moderationsbelege bleiben im Original. Die App verwendet dafür keinen externen Übersetzungsdienst.
+
+## Bewegung
+
+Die bisherige unbewegte Landschaft im angemeldeten Feed hat eine eigene Animationsebene bekommen. Die Einstellungsansicht zeigt die gleiche Szene mit einem Knopf zum Ausprobieren.
+
+| Farbwelt | Bewegung |
+| --- | --- |
+| Nachtblüte | Fallende Blüten und Sternschnuppen |
+| Pride | Sechsfarbige Welle mit Konfetti |
+| Waldgrün | Blätter und Glühwürmchen |
+| Eisblau | Schneeflocken und Polarlicht |
+
+Die Elemente liegen innerhalb der Landschaft. Das Eingabefeld bleibt frei. Bei Likes und Belohnungen erscheint ein kurzer zusätzlicher Effekt. Bei ausgeblendeter App pausiert die Szene. Die Einstellung zur Bewegungsreduktion des Betriebssystems hat Vorrang. Der persönliche Schalter bleibt gespeichert.
+
+## Auslieferung
+
+Die App lädt die geänderten Skripte und Stile über `/v15/`. Die Versionskennung kann unter `/api/design-status` geprüft werden. V15 übernimmt die folgenden Funktionen und Speicherregeln aus V14.
+
+---
+
 # Was sich in Feindschaft V14 ändert
 
 Grundlage sind der Abschnitt „Was wir wirklich umsetzen“ im Design- und Entwicklungsplan, der vorhandene Stand V13 sowie die späteren Korrekturen zu Speicher, Moderation und Darstellung. Die zuletzt gewünschte vollständige Leerung von Feed und Chat ersetzt die frühere Auswahl der letzten 100 Beiträge.

@@ -43,7 +43,7 @@ test('UI logic: unlocked and owned photos render images, never a second buy butt
 test('UI wiring: optional text category, media helpers load before app, games and extras reachable',()=>{
   const html=readFileSync(new URL('public/index.html',import.meta.url),'utf8');
   assert.doesNotMatch(html,/<select id="post-category"[^>]*required/);
-  assert.ok(html.indexOf('src="/v14/features.js"')<html.indexOf('src="/v14/app.js"'));
+  assert.ok(html.indexOf('src="/v15/features.js"')<html.indexOf('src="/v15/app.js"'));
   assert.match(html,/data-action="games"/);assert.match(html,/data-action="extras"/);
   assert.match(html,/Langzeit-Schach/);
   const features=readFileSync(new URL('public/features.js',import.meta.url),'utf8');
