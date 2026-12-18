@@ -395,8 +395,7 @@ body.feindschaft-app .avatar{font:italic 700 22px/1 Georgia,serif}
 body.feindschaft-app :is(.button.dark,.rail-compose,.mobile-create){font-weight:680}
 body.feindschaft-app .button.dark:not(:disabled):hover{filter:brightness(1.09)}
 body.feindschaft-app #post-form{--pad:15px;border-radius:15px;background:var(--panel)!important;border-color:color-mix(in srgb,var(--accent) 32%,var(--panel))!important}
-#post-form:before{content:"";display:block;height:clamp(56px,8vw,92px);border-radius:14px 14px 0 0;
- margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;background:var(--ribbon) center 26%/cover no-repeat}
+
 #post-form #composer-avatar{margin-top:-16px;position:relative;box-shadow:0 0 0 3px var(--panel)}
 #post-form #post-body{margin:6px 0 0;height:48px;padding:5px 0;resize:none}
 #post-form .composer-bottom{border-color:var(--edge)}
@@ -416,7 +415,7 @@ body.feindschaft-app #post-form .upload-label{color:var(--accent);background:var
 #modal .chat-prices summary:after,#modal :is(.chat-photo-button,.message .chat-photo-button) svg{color:var(--accent)}
 body[data-theme=pride] :is(.header,.app-rail){border-image:var(--rainbow) 1}
 body[data-theme=pride] .header{border-bottom:2px solid transparent!important;border-image:var(--rainbow) 1!important}
-body[data-theme=pride] #post-form:before{box-shadow:inset 0 -2px 0 #ffd16d56}
+
 body[data-theme=pride] .mobile-nav .mobile-create{background:var(--rainbow)!important;color:#261326!important}
 #modal .theme-picker .theme-card .theme-sample{height:54px;background:var(--ribbon) center 34%/cover no-repeat;border-bottom:4px solid var(--accent-solid)}
 #modal .theme-picker .theme-card{background:var(--mast);color:var(--fg)}
@@ -432,7 +431,7 @@ body[data-theme=pride] .mobile-nav .mobile-create{background:var(--rainbow)!impo
  #post-form .upload-label svg{display:none}
  .feindschaft-app #post-form .composer-bottom :is(#post-category,button,.upload-label){padding-inline:6px;min-width:0;font-size:12px}
 }
-@media(max-height:620px) and (max-width:900px){#post-form:before{height:37px}}
+
 /* Selected files, pending requests and field errors */
 #post-form #photo-mode-field{display:grid;gap:5px;margin:14px 0 6px}
 #post-form #photo-mode{width:100%;padding:8px 10px;background:var(--panel-soft);border:1px solid var(--edge);color:var(--fg);border-radius:8px;min-height:42px}
@@ -481,7 +480,7 @@ body.feindschaft-app dialog.case-zoom[open]{position:fixed;inset:0;margin:auto;w
 
 #post-form .composer-options .upload-label svg{width:17px!important;height:18px!important;max-width:17px;min-width:0!important}
 #post-form .composer-options .upload-label{width:auto!important;min-height:40px;flex-shrink:0!important;white-space:nowrap}
-#post-form:before{background-position:center 15%}
+
 #modal[data-view=admin-report],#report-dialog{border-top-color:var(--accent-solid)!important}
 body.feindschaft-app #post-form #photo-mode{font-size:14px;color:var(--fg);background-color:var(--panel-soft)!important}
 
@@ -504,3 +503,138 @@ body.feindschaft-app .sidebar .wallet-card .text-link{color:var(--leaf)}
 #modal #extra-form select,#modal #extra-form textarea,#modal #extra-form input{min-width:0}
 #modal #extra-form{min-width:0}
 #modal .case-kind+#modal-title{line-height:1.22}
+
+/* V15 • sky above the editor; settings use the very same scene. */
+.sky-scene{
+  position:relative;isolation:isolate;overflow:hidden;contain:paint;
+  background:var(--ribbon) center 15%/cover no-repeat;
+  pointer-events:none;user-select:none
+}
+#post-form>.sky-scene{height:clamp(74px,8.7vw,114px);border-radius:14px 14px 0 0;
+  margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;border-bottom:1px solid var(--edge)}
+#post-form #composer-avatar{z-index:1}
+.sky-layer,.sky-trail{position:absolute;inset:0;pointer-events:none}
+.sky-layer>i{position:absolute;width:var(--flake-size);height:var(--flake-size);line-height:0}
+.sky-layer svg,.motion-pop svg{display:block;width:100%;height:100%;color:inherit}
+.sky-layer .sky-fleck{height:100%;width:var(--flake-size)}
+.sky-fleck svg{height:var(--flake-size);transform:rotate(-30deg)}
+.sky-glint{opacity:.82}
+[data-sky=night] .sky-trail{
+  inset:16% auto auto 12%;width:19%;height:2px;transform:rotate(-18deg);
+  background:linear-gradient(90deg,transparent,#f3b3ff 78%,white);border-radius:50%;color:#fff
+}
+[data-sky=night] .sky-trail svg{position:absolute;width:17px;height:17px;right:-7px;top:-8px;filter:drop-shadow(0 0 5px #f49dff)}
+[data-sky=pride] .sky-trail{inset:0 38% -9% -8%;opacity:.84;transform-origin:20% center;
+  -webkit-mask-image:linear-gradient(to right,#000 58%,transparent 99%);
+  mask-image:linear-gradient(to right,#000 58%,transparent 99%)}
+[data-sky=pride] .sky-trail svg{filter:drop-shadow(0 0 9px #ff77bc55)}
+[data-sky=forest] .sky-trail{inset:0;background:radial-gradient(ellipse at 32% 109%,#6fff8359,transparent 58%)}
+[data-sky=forest] .sky-glint{border-radius:50%;background:#fdffb9;box-shadow:0 0 5px 2px #cfff66,0 0 15px 3px #8fff84;scale:.63}
+[data-sky=forest] .sky-glint svg{visibility:hidden}
+[data-sky=ice] .sky-trail{
+  inset:-44% 34% 24% -8%;transform:rotate(-9deg);
+  background:linear-gradient(101deg,transparent 4%,#39dfff88 24%,#76ffdbdd 42%,#87b6ff 67%,#c280ff77 80%,transparent);
+  border-radius:0 0 70% 50%;filter:blur(8px);
+  mask-image:linear-gradient(180deg,transparent 9%,#000 85%,transparent)
+}
+.motion-preview{margin:8px 0 12px;border:1px solid var(--edge);border-radius:11px;overflow:hidden;background:var(--panel-soft)}
+.motion-preview .sky-scene{height:84px}
+.motion-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px 11px;color:var(--subtle);font-size:13px;line-height:1.35}
+.motion-row [data-motion-feedback]{flex:1 1 152px}
+#modal .motion-row button{color:var(--accent);font-weight:650;font-size:13px;min-height:36px;padding:7px 12px;border:1px solid var(--edge);background:var(--panel-raised)}
+#modal .motion-row button:disabled{opacity:.62;cursor:default}
+.motion-pop{width:0;height:0;position:fixed;pointer-events:none;z-index:221}
+.sky-scene .motion-pop{position:absolute}
+.motion-pop i{position:absolute;top:-10px;left:-10px;width:20px;height:20px;opacity:0}
+#modal .theme-picker .theme-card{min-width:0}
+#modal .theme-picker .theme-card>span{display:block;font-size:12px;line-height:1.2;padding:7px 2px;white-space:normal;overflow-wrap:anywhere}
+#modal .theme-card .theme-sample{position:relative;overflow:hidden}
+#modal .theme-card.selected .theme-sample:before{content:'';position:absolute;inset:0;background:linear-gradient(114deg,transparent 36%,#ffffff57 49%,transparent 62%);opacity:0}
+.feindschaft-app .rail-bottom button,.feindschaft-app .rail-links button{overflow-wrap:anywhere}
+.feindschaft-app .app-rail{scrollbar-width:thin}
+html:not([data-motion=on]) .sky-layer .sky-fleck{display:none}
+html:not([data-motion=on]) .motion-pop,html:not([data-motion=on]) .theme-effect{display:none}
+@media (prefers-reduced-motion:no-preference){
+ html[data-motion=on] .sky-fleck{animation:skyFall var(--speed) var(--phase) linear infinite}
+ html[data-motion=on] .sky-fleck svg{animation:skyTurn var(--speed) var(--phase) ease-in-out infinite}
+ html[data-motion=on] .sky-glint{animation:skySpark var(--speed) var(--phase) ease-in-out infinite}
+ html[data-motion=on] [data-sky=night] .sky-trail{animation:skyShooting 4.7s ease-out -1s infinite}
+ html[data-motion=on] [data-sky=forest] .sky-glint{animation:skyFirefly calc(var(--speed)*1.6) var(--phase) ease-in-out infinite}
+ html[data-motion=on] [data-sky=pride] .sky-trail{animation:skyWave 5.4s ease-in-out infinite alternate}
+ html[data-motion=on] [data-sky=ice] .sky-trail{animation:skyAurora 5s ease-in-out infinite alternate}
+ html[data-motion=on] .motion-pop i{animation:skyPop .95s cubic-bezier(.15,.64,.32,1) both}
+ html[data-motion=on] .app-logo svg{transform-origin:center;animation:skyHello 6.8s ease-in-out infinite}
+ html[data-motion=on] .theme-card.selected .theme-sample:before{animation:skySheen 3.9s ease infinite}
+ html[data-motion=on] .studio-game-tile:hover .game-drawing,
+ html[data-motion=on] .studio-game-tile:focus-visible .game-drawing{animation:skyJump .68s ease both}
+ html[data-motion=on] .header:after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:3px;pointer-events:none;
+   background:linear-gradient(90deg,transparent 10%,var(--accent) 41%,var(--leaf) 53%,transparent 72%) 0 0/140vw 100% repeat-x;
+   animation:skyLine 8s linear infinite}
+ html[data-motion=on] body[data-theme=pride] .header:after{
+   background-image:linear-gradient(90deg,#ff6179,#ff9353,#ffda69,#75edac,#6bdfff,#b298ff,#ff82be,#ff6179);background-size:140vw 100%}
+}
+html.sky-paused .sky-scene *,html.sky-paused .header:after,html.sky-paused .app-logo svg{animation-play-state:paused!important}
+html[data-motion=off] body *,html[data-motion=off] body *:before,html[data-motion=off] body *:after{animation:none!important;transition:none!important}
+@keyframes skyWave{
+ from{transform:translate3d(-9%,9%,0) rotate(-5deg) scale(1.09,.92)}
+ to{transform:translate3d(8%,-6%,0) rotate(4deg) scale(1,1.05)}
+}
+@keyframes skyFall{
+ 0%{transform:translate3d(0,-29%,0);opacity:0}
+ 18%{opacity:.95}
+ 49%{transform:translate3d(var(--drift),39%,0)}
+ 86%{opacity:.9}
+ 100%{transform:translate3d(calc(var(--drift)*-.38),112%,0);opacity:0}
+}
+@keyframes skyTurn{0%{transform:rotate(-55deg)}45%{transform:rotate(85deg) scaleX(.68)}100%{transform:rotate(305deg)}}
+@keyframes skySpark{0%,100%{transform:scale(.45) rotate(-15deg);opacity:.28}55%{transform:scale(1.24) rotate(65deg);opacity:1}}
+@keyframes skyFirefly{
+ 0%,100%{transform:translate3d(-15px,12px,0) scale(.5);opacity:.25}
+ 40%{transform:translate3d(22px,-12px,0) scale(1);opacity:1}
+ 75%{transform:translate3d(var(--drift),-24px,0) scale(.66);opacity:.65}
+}
+@keyframes skyShooting{
+ 0%{transform:translate3d(-190%,4200%,0) rotate(-15deg);opacity:0}
+ 11%,49%{opacity:1}
+ 67%,100%{transform:translate3d(290%,-1550%,0) rotate(-15deg);opacity:0}
+}
+@keyframes skyAurora{from{transform:translate3d(-18%,0,0) skew(-7deg,-4deg);opacity:.62}to{transform:translate3d(16%,14%,0) skew(11deg,6deg);opacity:1}}
+@keyframes skyPop{0%{transform:scale(.35);opacity:0}13%{opacity:1}65%{opacity:1}100%{transform:translate3d(var(--dx),var(--dy),0) rotate(158deg) scale(.76);opacity:0}}
+@keyframes skyHello{0%,65%,100%{transform:rotate(0)}74%{transform:rotate(-15deg)}85%{transform:rotate(14deg)}93%{transform:rotate(-6deg)}}
+@keyframes skyJump{0%,100%{transform:translateY(0)}44%{transform:translateY(-5px) rotate(9deg)}}
+@keyframes skySheen{0%,12%{transform:translateX(-94%);opacity:0}40%{opacity:1}75%,100%{transform:translateX(95%);opacity:0}}
+@keyframes skyLine{from{background-position:0 0}to{background-position:-140vw 0}}
+@media(max-width:600px){
+ #post-form>.sky-scene{height:82px}
+ #modal .theme-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #modal .theme-picker .theme-card .theme-sample{height:45px}
+ .motion-preview .sky-scene{height:72px}
+ .motion-row{padding:7px 9px}
+ .motion-row [data-motion-play]{flex:1 1 auto}
+ .sky-layer>i:nth-child(n+14){display:none}
+}
+@media(max-height:500px){#post-form>.sky-scene{height:54px}.motion-preview .sky-scene{height:52px}}
+
+@media (prefers-reduced-motion:no-preference){
+ html[data-motion=on] body[data-theme=pride] .rail-links button.is-current{
+   border:1px solid transparent!important;
+   background:linear-gradient(#48223f,#48223f) padding-box,var(--rainbow) border-box!important;
+   background-size:100% 100%,210% 100%!important;
+   animation:prideSelected 5s ease-in-out infinite alternate;
+ }
+ html[data-motion=on] body[data-theme=ice] .button:active{box-shadow:0 0 0 5px #5ddbff44}
+ html[data-motion=on] body[data-theme=night] .button.dark:hover{box-shadow:0 0 17px #e099ff42}
+ html[data-motion=on] :is(.button,.mini-button,.rail-compose,.mobile-create):active{transform:scale(.97)}
+ html[data-motion=on] .motion-preview .sky-scene,html[data-motion=on] #post-form>.sky-scene{transition:box-shadow .45s ease}
+ html[data-motion=on] .sky-layer{animation:skyAppear .38s ease-out}
+ html[data-motion=on] .rail-bottom button:hover [data-icon] svg{transform:rotate(-9deg)}
+ html[data-motion=on] .rail-bottom [data-icon] svg{transition:transform .19s ease-out}
+ html[data-motion=on] body:not(.light-effects) .sky-scene[data-sky=night]{box-shadow:inset 0 -12px 27px #cc72ff18}
+}
+@keyframes prideSelected{from{background-position:0 0,0% 50%}to{background-position:0 0,100% 50%}}
+@keyframes skyAppear{from{opacity:0}to{opacity:1}}
+@media(max-width:355px){
+ #post-form .composer-options{flex-wrap:wrap}
+ body.feindschaft-app #post-form .composer-bottom{flex-wrap:wrap}
+ #post-form .composer-bottom .button.dark{min-width:0;max-width:100%}
+}

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="f-release" content="14">
+  <meta name="f-release" content="15">
   <meta name="theme-color" content="#130e21"><meta name="robots" content="noindex,nofollow">
   <meta name="description" content="F steht für Feindschaft. Teile freche Sprüche, verteile Blumen und finde Menschen mit deinem Humor.">
   <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="/reset-animation.css"><link rel="stylesheet" href="/features.css"><link rel="stylesheet" href="/action.css">
 <link rel="stylesheet" href="/activity.css">
 <link rel="stylesheet" href="/message-delete.css">
-<script src="/theme-boot.js"></script>
-<link rel="stylesheet" href="/v14/design-system.css">
+<script src="/v15/theme-boot.js"></script>
+<link rel="stylesheet" href="/v15/design-system.css">
 </head>
 <body class="feindschaft-app">
 <div class="ambient-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -33,7 +33,7 @@
       <button id="rail-moderation" hidden data-action="admin"><span data-icon="layers"></span>Moderation</button><button data-studio="leaderboard"><span data-icon="trophy"></span>Ranglisten</button>
     </nav>
     <button class="button dark rail-compose" data-action="compose"><span data-icon="plus"></span>Beitrag schreiben</button>
-    <div class="rail-bottom"><button data-studio="achievements"><span data-icon="award"></span>Auszeichnungen</button><button data-studio="discover"><span data-icon="compass"></span>Entdeckungen</button><button data-studio="settings"><span data-icon="settings"></span>Einstellungen</button><button data-studio="feedback"><span data-icon="message"></span>Feedback</button><div class="rail-theme"><span class="theme-dot"></span><span data-theme-name>Nachtblüte</span><small>F · V13</small></div></div>
+    <div class="rail-bottom"><button data-studio="achievements"><span data-icon="award"></span>Auszeichnungen</button><button data-studio="discover"><span data-icon="compass"></span>Entdeckungen</button><button data-studio="settings"><span data-icon="settings"></span>Einstellungen</button><button data-studio="feedback"><span data-icon="message"></span>Feedback</button><div class="rail-theme"><span class="theme-dot"></span><span data-theme-name>Nachtblüte</span><small>F · V15</small></div></div>
   </aside>
   <header class="header"><div class="header-inner">
     <a href="#feed" class="brand" aria-label="F Feindschaft Startseite"><span class="app-logo"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><path d="M19 9C16-5 3 3 12 13 0 7-3 22 10 21 0 30 13 38 17 28 16 43 32 40 27 27 39 35 44 18 30 19 45 12 32 1 25 12 31-2 17-3 19 9Z" fill="currentColor"/><g stroke="var(--app-bg)" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="m13 16 4 1m6 0 4-1m-11 8q4-3 8 0"/></g></svg></span><span class="brand-name">Feindschaft<small>Frech. Charmant. Fair.</small></span></a>
@@ -52,6 +52,7 @@
       <div class="section-heading"><div><div class="eyebrow muted">DEINE TÄGLICHE DOSIS WORTWITZ</div><h2 id="feed-title">Feed</h2></div><button class="feed-view-toggle" data-action="compose"><span data-icon="plus"></span>Beitrag erstellen</button></div>
       <div class="mobile-shortcuts"><a href="#wallet">✳ Tagespunkte abholen</a><a href="#trending">↗ Im Gespräch</a></div><div class="feed-layout"><div class="feed-column">
         <form id="post-form" class="composer">
+          <div class="sky-scene" aria-hidden="true"></div>
           <div class="composer-top"><span class="avatar lavender" id="composer-avatar">f.</span>
             <label class="sr-only" for="post-body">Dein Beitrag</label><textarea id="post-body" maxlength="280" placeholder="Was gibt’s Neues?" rows="2"></textarea></div>
           <div class="file-preview" id="post-attachment" hidden><img hidden alt=""><span data-file-name data-user-content></span><button type="button" data-action="remove-post-file" aria-label="Datei entfernen">×</button></div>
@@ -88,13 +89,14 @@
     <div class="dock-timeline"><label class="sr-only" for="music-progress">Abspielposition</label><input id="music-progress" data-player="progress" type="range" min="0" max="0" value="0" step="0.1"><span data-player="time">0:00 / 0:00</span></div>
     <button class="mini-button" data-player="retry" hidden>Erneut laden</button><button class="dock-close" data-player="close" aria-label="Musik beenden">×</button><p data-player="notice" role="status"></p>
   </section>
-  <script src="/v14/media-client.js" defer></script><script src="/translations.js" defer></script><script src="/v14/studio-translations.js" defer></script><script src="/v14/i18n.js" defer></script>
-<script src="/music-player.js" defer></script><script src="/dino-client.js" defer></script><script src="/discovery-effects.js" defer></script>
+  <script src="/v15/media-client.js" defer></script><script src="/v15/translations.js" defer></script><script src="/v15/studio-translations.js" defer></script><script src="/v15/i18n.js" defer></script>
+<script src="/music-player.js" defer></script><script src="/v15/dino-client.js" defer></script><script src="/v15/discovery-effects.js" defer></script>
   <script src="/reset-audio.js" defer></script><script src="/reset-animation.js" defer></script><script src="/reset-live.js" defer></script>
-  <script src="/v14/features.js" defer></script><script src="/v14/app.js" defer></script>
+  <script src="/v15/features.js" defer></script><script src="/v15/app.js" defer></script>
 <script src="/pwa.js" defer></script><script src="/moderation-notices.js" defer></script>
-<script src="/activity-ui.js" defer></script>
+<script src="/v15/activity-ui.js" defer></script>
 <script src="/message-delete-client.js" defer></script>
 <nav class="mobile-nav" aria-label="Mobile Hauptnavigation"><button class="is-current" data-studio="feed"><span data-icon="home"></span><small>Feed</small></button><button data-studio="games"><span data-icon="game"></span><small>Spiele</small></button><button class="mobile-create" data-action="compose" aria-label="Beitrag erstellen"><span data-icon="plus"></span></button><button data-action="chats"><span data-icon="chat"></span><small>Nachrichten</small><i data-chat-count hidden></i></button><button data-action="profile"><span data-icon="user"></span><small>Profil</small></button></nav>
 
-<script src="/studio.js" defer></script></body></html>
+<script src="/v15/motion.js" defer></script>
+<script src="/v15/studio.js" defer></script></body></html>

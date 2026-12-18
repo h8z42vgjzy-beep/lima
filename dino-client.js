@@ -110,8 +110,8 @@
         c.fillStyle = '#464357';
         for (let n = 0; n < 13; n++) c.fillRect(((n * 71 - (s?.distance || 0) * .35) % 750 + 750) % 750, floor + 14, 13, 2);
         c.font = '600 14px system-ui'; c.fillStyle = color;
-        c.fillText(mine ? 'DU' : this.otherName.slice(0, 24).toUpperCase(), 18, floor - 124);
-        c.fillStyle = '#b6adcb'; c.font = '12px system-ui'; c.fillText(p.alive ? 'IM RENNEN' : 'KAKTUS ERWISCHT', 565, floor - 124);
+        c.fillText(mine ? (globalThis.fTranslate?.('Du')||'Du').toUpperCase() : this.otherName.slice(0, 24).toUpperCase(), 18, floor - 124);
+        c.fillStyle = '#b6adcb'; c.font = '12px system-ui'; const label=p.alive?'IM RENNEN':'KAKTUS ERWISCHT'; c.fillText(globalThis.fTranslate?.(label)||label, 565, floor - 124,145);
         for (const obstacle of s?.obstacles || []) {
           const x = obstacle.x - dt * s.speed; c.fillStyle = '#839385';
           c.fillRect(x + 8, floor - obstacle.height, obstacle.width - 16, obstacle.height);

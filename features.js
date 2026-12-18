@@ -33,7 +33,7 @@ function renderPostMedia(p) {
   }
   return m.kind === 'video'
     ? `<video class="post-media feed-video" controls playsinline preload="none" data-src="/media/${m.id}" aria-label="Video von ${esc(p.name)}"></video>`
-    : `<div class="audio-card" data-audio-card="${m.id}"><div class="record-art" aria-hidden="true"><span>f✱</span></div><div class="audio-info"><small>Musik</small><strong>${esc(p.body.slice(0,80)||'Musik von '+p.name)}</strong><span>Von ${esc(p.name)} · kostenlos anhören</span></div><button class="audio-play" data-action="play-music" data-id="${m.id}" aria-label="Musik von ${esc(p.name)} abspielen">▶</button><div class="audio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
+    : `<div class="audio-card" data-audio-card="${m.id}"><div class="record-art" aria-hidden="true"><span>f✱</span></div><div class="audio-info"><small>Musik</small><strong>${p.body?`<span data-user-content>${esc(p.body.slice(0,80))}</span>`:`<span>Musik von</span> <span data-user-content>${esc(p.name)}</span>`}</strong><span><span>Von</span> <span data-user-content>${esc(p.name)}</span> · <span>kostenlos anhören</span></span></div><button class="audio-play" data-action="play-music" data-id="${m.id}" aria-label="Musik von ${esc(p.name)} abspielen">▶</button><div class="audio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
 }
 
 /* File controls share one transfer path. Never send a second paid request
@@ -322,7 +322,7 @@ async function displayPhoto(url, expiresIn = null) {
     image.draggable=false;image.addEventListener('contextmenu',event=>event.preventDefault());image.alt = 'Geöffnetes Foto'; image.className = 'full-photo'; image.src = objectURL;
     await image.decode();
     if (generation !== photoGeneration || !dialog.open) return;
-    const mark=document.createElement('small');mark.className='photo-watermark';mark.textContent=(user?.name||'')+' · '+new Date().toLocaleString();$('#photo-content').replaceChildren(image,mark);
+    const mark=document.createElement('small');mark.className='photo-watermark';mark.textContent=(user?.name||'')+' · '+new Date().toLocaleString(globalThis.fLocale?.get()||'de');$('#photo-content').replaceChildren(image,mark);
     if (!deadline) $('#photo-time').textContent = 'Ohne erneute Kosten geöffnet.';
   } catch (error) { if (generation === photoGeneration && dialog.open) $('#photo-content').textContent = error.message + (deadline ? '' : ' Deine Freischaltung bleibt erhalten; du kannst es erneut versuchen.'); }
 }
@@ -332,7 +332,7 @@ async function confirmPhotoUnlock(id) {
   if (!m) { await refresh(); throw Error('Bitte öffne den aktuellen Foto-Beitrag erneut.'); }
   if (m.unlocked && m.view_mode!=='once') return displayPhoto('/media/' + id);
   if(m.view_mode==='once'&&m.viewed)throw Error('Dieses Foto wurde bereits geöffnet.');
-  showModal(`<div class="modal-eyebrow">FOTO FREISCHALTEN</div><h2 id="modal-title">${m.view_mode==='once'?'Einmal zahlen. 20 Sekunden ansehen.':'Einmal zahlen. Wieder ansehen.'}</h2><p>Dieses Foto kostet <strong>${points(m.open_price)} Beleidigungen</strong>. Davon erhält die hochladende Person ${points(m.open_price / 2)}.</p><p>Dein Guthaben: ${points(user.balance)}. ${m.view_mode==='once'?'Nach dem ersten Öffnen bleiben 20 Sekunden. Danach kannst du das Foto nicht erneut öffnen.':m.view_mode==='permanent'?'Dieses Foto bleibt bis zur manuellen Löschung verfügbar.':'Die Freischaltung gilt bis zur Löschung des Beitrags.'}</p><button class="button dark full" data-action="confirm-unlock" data-id="${id}" data-price="${m.open_price}">${points(m.open_price)} ✱ bezahlen &amp; öffnen</button><button class="text-link" data-action="close">Abbrechen</button>`, 'photo-confirm');
+  showModal(`<div class="modal-eyebrow">FOTO FREISCHALTEN</div><h2 id="modal-title">${m.view_mode==='once'?'Einmal zahlen. 20 Sekunden ansehen.':'Einmal zahlen. Wieder ansehen.'}</h2><p>Dieses Foto kostet <strong>${points(m.open_price)} Beleidigungen</strong>. Davon erhält die hochladende Person ${points(m.open_price / 2)}.</p><p><span>Dein Guthaben: ${points(user.balance)}.</span> ${m.view_mode==='once'?'Nach dem ersten Öffnen bleiben 20 Sekunden. Danach kannst du das Foto nicht erneut öffnen.':m.view_mode==='permanent'?'Dieses Foto bleibt bis zur manuellen Löschung verfügbar.':'Die Freischaltung gilt bis zur Löschung des Beitrags.'}</p><button class="button dark full" data-action="confirm-unlock" data-id="${id}" data-price="${m.open_price}">${points(m.open_price)} ✱ bezahlen &amp; öffnen</button><button class="text-link" data-action="close">Abbrechen</button>`, 'photo-confirm');
 }
 async function purchasePhoto(id, price) {
   const result = await api('unlock', { media: id, expectedPrice: price });
@@ -379,7 +379,7 @@ async function loadChatMessages() {
   if (old === signature) return;
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   box.dataset.signature = signature;
-  box.innerHTML = data.messages.length ? data.messages.map(m => `<div class="message ${m.sender === user.id ? 'mine' : ''}">${m.mediaId ? ['ready', 'own'].includes(m.photoState) ? `<button class="chat-photo-button" data-action="view-chat-photo" data-id="${m.mediaId}">${m.photoState === 'own' ? 'Dein Foto ansehen · kostenlos' : 'Foto öffnen · einmal 20 Sek. · kostenlos'}</button>` : `<span class="expired-photo">${m.photoState === 'opened' ? 'Foto bereits geöffnet · nicht erneut verfügbar' : 'Foto nicht mehr verfügbar'}</span>` : `<span class="message-body" data-user-content>${esc(m.body)}</span>`}<div class="message-meta"><time>${new Date(m.created).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><details class="message-options"><summary aria-label="Nachrichtenoptionen">···</summary><div class="message-options-list">${!m.mediaId ? '<button type="button" class="message-delete-button" data-action="delete-chat-text" data-id="'+m.id+'" data-own="'+(m.sender===user.id?'1':'0')+'">'+(globalThis.fMessageDelete?.label()||'Löschen')+'</button>' : ''}<button data-action="report" data-type="message" data-id="${m.id}" aria-label="${m.mediaId?'Dieses Foto melden':'Diese Nachricht melden'}" data-photo="${m.mediaId?'1':'0'}">${m.mediaId?'Foto melden':'Melden'}</button></div></details></div></div>`).join('') : '<div class="empty">Euer Chat ist freigegeben.<br>Schreib etwas oder lade zu einem Spiel ein.</div>';
+  box.innerHTML = data.messages.length ? data.messages.map(m => `<div class="message ${m.sender === user.id ? 'mine' : ''}">${m.mediaId ? ['ready', 'own'].includes(m.photoState) ? `<button class="chat-photo-button" data-action="view-chat-photo" data-id="${m.mediaId}">${m.photoState === 'own' ? 'Dein Foto ansehen · kostenlos' : 'Foto öffnen · einmal 20 Sek. · kostenlos'}</button>` : `<span class="expired-photo">${m.photoState === 'opened' ? 'Foto bereits geöffnet · nicht erneut verfügbar' : 'Foto nicht mehr verfügbar'}</span>` : `<span class="message-body" data-user-content>${esc(m.body)}</span>`}<div class="message-meta"><time>${new Date(m.created).toLocaleTimeString(globalThis.fLocale?.get()||'de', { hour: '2-digit', minute: '2-digit' })}</time><details class="message-options"><summary aria-label="Nachrichtenoptionen">···</summary><div class="message-options-list">${!m.mediaId ? '<button type="button" class="message-delete-button" data-action="delete-chat-text" data-id="'+m.id+'" data-own="'+(m.sender===user.id?'1':'0')+'">'+(globalThis.fMessageDelete?.label()||'Löschen')+'</button>' : ''}<button data-action="report" data-type="message" data-id="${m.id}" aria-label="${m.mediaId?'Dieses Foto melden':'Diese Nachricht melden'}" data-photo="${m.mediaId?'1':'0'}">${m.mediaId?'Foto melden':'Melden'}</button></div></details></div></div>`).join('') : '<div class="empty">Euer Chat ist freigegeben.<br>Schreib etwas oder lade zu einem Spiel ein.</div>';
   if (!data.messages.length && data.reset) box.innerHTML='<p class="reset-note" role="status">Der Chat wurde zurückgesetzt.</p>';
   if (atBottom || !old) box.scrollTop = box.scrollHeight;
 }
@@ -422,7 +422,7 @@ function chessBoard(g, ownTurn) {
 function renderGameCard(g, catalog, nameOf) {
   const ownTurn = g.status === 'active' && g.turn === user.id;
   const name = catalog.find(c => c.type === g.type)?.name || g.type;
-  const status = g.status === 'invited' ? `${nameOf(g.creator)} lädt zum Spielen ein.` : g.status === 'active' ? g.type === 'dino-run' ? 'Euer Live-Duell. Beide spielen gleichzeitig.' : `${nameOf(g.turn)} ${ownTurn ? 'bist' : 'ist'} am Zug${g.type==='chess'?' · ohne Zeitlimit':''}.` : g.status === 'finished' ? g.winner ? `${nameOf(g.winner)} ${g.winner === user.id ? 'hast' : 'hat'} gewonnen.` : 'Unentschieden.' : g.status === 'declined' ? 'Einladung abgelehnt.' : 'Spiel beendet.';
+  const status = g.status === 'invited' ? (g.creator===user.id?'Einladung gesendet.':`${nameOf(g.creator)} lädt zum Spielen ein.`) : g.status === 'active' ? g.type === 'dino-run' ? 'Euer Live-Duell. Beide spielen gleichzeitig.' : `${nameOf(g.turn)} ${ownTurn ? 'bist' : 'ist'} am Zug${g.type==='chess'?' · ohne Zeitlimit':''}.` : g.status === 'finished' ? g.winner ? `${nameOf(g.winner)} ${g.winner === user.id ? 'hast' : 'hat'} gewonnen.` : 'Unentschieden.' : g.status === 'declined' ? 'Einladung abgelehnt.' : 'Spiel beendet.';
   const button = (action,label) => `<button class="mini-button" data-action="game-action" data-id="${g.id}" data-version="${g.version}" data-game-action="${action}">${label}</button>`;
   let board='';
   if(g.status!=='invited'){
@@ -511,7 +511,7 @@ async function chooseChessSquare(dataset) {
 }
 
 function archiveEntries(data,space) {
-  const cards=data.entries.map(p => `<article class="extra-entry"><span class="post-category">${esc(data.spaces.find(s => s.id === p.space)?.name || p.space)}${p.category?' · '+esc(p.category):''}</span><h3>${esc(p.title)}</h3><small>Von ${esc(p.name)} · ${time(p.created)}</small><p class="extra-text">${esc(p.body)}</p>${p.document ? `<a class="button outline small" href="/api/document?id=${p.document.id}" download>${esc(p.document.original_name)} herunterladen ↗</a>` : ''}<div class="extra-actions"><button class="text-link" data-action="report" data-type="post" data-id="${p.id}">Melden</button>${p.user_id === user.id ? `<button class="text-link" data-action="delete-extra" data-id="${p.id}">Eigenen Beitrag löschen</button>` : ''}</div></article>`).join('');
+  const cards=data.entries.map(p => `<article class="extra-entry"><span class="post-category">${esc(data.spaces.find(s => s.id === p.space)?.name || p.space)}${p.category?' · <span>'+esc(p.category)+'</span>':''}</span><h3>${esc(p.title)}</h3><small>Von <span data-user-content>${esc(p.name)}</span> · ${time(p.created)}</small><p class="extra-text">${esc(p.body)}</p>${p.document ? `<a class="button outline small" href="/api/document?id=${p.document.id}" download><span data-user-content>${esc(p.document.original_name)}</span> herunterladen ↗</a>` : ''}<div class="extra-actions"><button class="text-link" data-action="report" data-type="post" data-id="${p.id}">Melden</button>${p.user_id === user.id ? `<button class="text-link" data-action="delete-extra" data-id="${p.id}">Eigenen Beitrag löschen</button>` : ''}</div></article>`).join('');
   return cards+(data.next?`<button class="button outline full" data-action="extras-more" data-space="${esc(space)}" data-id="${data.next}">Ältere Einträge laden</button>`:'');
 }
 async function moreExtras(button) {
@@ -586,11 +586,11 @@ async function showAdminReport(id) {
   const type=data.report.target_type;
   const title=({post:'Beitrag',comment:'Kommentar',media:'Anhang',message:'Nachricht',user:'Profil'})[type];
   const note=type==='user'?' Bei Profilmeldungen siehst du das gemeinsame Gespräch bis zum Zeitpunkt der Meldung.':'';
-  const summary=type==='message'&&data.conversation.length?'':`<h3 data-user-content>${esc(data.author||'Unbekannt')}</h3>`;
+  const summary=type==='message'&&data.conversation.length?'':`<h3 ${data.author?"data-user-content":""}>${esc(data.author||'Unbekannt')}</h3>`;
   showModal(`<div class="case-kind">${title}</div><h2 id="modal-title">Meldung #${id}</h2>
-    ${summary}<p class="case-reason" data-user-content>${esc(data.report.reason||'Ohne zusätzliche Begründung.')}</p>
-    ${data.content?`<h3 data-user-content>${esc(data.content.title||data.content.category||'Beitrag')}</h3><p class="extra-text">${esc(data.content.body)}</p>`:''}
-    ${data.document?`<a class="text-link" download href="/api/admin/document?id=${id}">${esc(data.document.original_name)}</a>`:''}
+    ${summary}<p class="case-reason" ${data.report.reason?"data-user-content":""}>${esc(data.report.reason||'Ohne zusätzliche Begründung.')}</p>
+    ${data.content?`<h3 ${data.content.title?"data-user-content":""}>${esc(data.content.title||data.content.category||'Beitrag')}</h3><p class="extra-text">${esc(data.content.body)}</p>`:''}
+    ${data.document?`<a class="text-link" data-user-content download href="/api/admin/document?id=${id}">${esc(data.document.original_name)}</a>`:''}
     ${(data.posts||[]).map(p=>p.body?`<p class="extra-text" data-user-content>${esc(p.body)}</p>`:'').join('')}
     ${caseContent(data)}
     <p class="form-hint">Die Meldung bleibt bis zur Entscheidung offen.${note}</p>${decisionForm(data.report)}
